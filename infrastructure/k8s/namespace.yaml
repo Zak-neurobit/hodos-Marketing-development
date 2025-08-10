@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hodos-marketing
+  labels:
+    name: hodos-marketing
+    environment: production
