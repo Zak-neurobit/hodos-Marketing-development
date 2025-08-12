@@ -22,6 +22,10 @@ class Workspace(Base):
     name = Column(String(255), nullable=False)
     slug = Column(String(255), unique=True, nullable=False)
     owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
+    
+    # Billing
+    stripe_customer_id = Column(String(255), unique=True, index=True)
+    
     settings = Column(JSON, default={})
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -37,6 +41,18 @@ class Workspace(Base):
     automated_creatives = relationship("AutomatedCreative", back_populates="workspace")
     ai_insights = relationship("AIInsight", back_populates="workspace")
     creative_templates = relationship("CreativeTemplate", back_populates="workspace")
+    
+    # New relationships
+    subscription = relationship("Subscription", back_populates="workspace", uselist=False)
+    payment_methods = relationship("PaymentMethod", back_populates="workspace")
+    integrations = relationship("PlatformIntegration", back_populates="workspace")
+    
+    # GoHighLevel relationships
+    ghl_campaigns = relationship("GHLCampaign", back_populates="workspace")
+    ghl_messages = relationship("GHLMessage", back_populates="workspace")
+    ghl_contacts = relationship("GHLContact", back_populates="workspace")
+    ghl_workflows = relationship("GHLWorkflow", back_populates="workspace")
+    ghl_conversations = relationship("GHLConversation", back_populates="workspace")
 
 
 class WorkspaceMember(Base):

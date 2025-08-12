@@ -38,6 +38,7 @@ class Campaign(Base):
     platform = Column(Enum(Platform), nullable=False)
     platform_campaign_id = Column(String(255))
     status = Column(Enum(CampaignStatus), default=CampaignStatus.DRAFT)
+    ad_account_id = Column(UUID(as_uuid=True), ForeignKey("ad_accounts.id"))
     
     # Budget
     daily_budget = Column(Float)
@@ -62,6 +63,7 @@ class Campaign(Base):
     
     # Relationships
     workspace = relationship("Workspace", back_populates="campaigns")
+    ad_account = relationship("AdAccount", back_populates="campaigns")
     ad_sets = relationship("AdSet", back_populates="campaign")
     optimization_logs = relationship("OptimizationLog", back_populates="campaign")
     predictions = relationship("Prediction", back_populates="campaign")

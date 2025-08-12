@@ -14,6 +14,8 @@ from core.database import get_db
 from core.security import get_current_active_user
 from models import User, Workspace
 from services.email_marketing_service import EmailMarketingService
+from services.email_visual_builder import EmailVisualBuilderService
+from services.email_ab_testing import EmailABTestingService
 from models.email_marketing import (
     EmailList, EmailSubscriber, EmailTemplate, EmailCampaign,
     EmailAutomation, EmailDomain, EmailCampaignType, EmailStatus
@@ -100,9 +102,28 @@ class EmailAutomationCreate(BaseModel):
 class ABTestCreate(BaseModel):
     """Create A/B test"""
     campaign_id: str
-    test_elements: List[str] = ["subject", "content"]
-    test_duration_hours: Optional[int] = 4
-    minimum_sample_size: Optional[int] = 100
+    test_type: str = Field(..., regex="^(subject_line|content|cta|send_time|from_name|design|personalization)$")
+    variants: Optional[List[Dict[str, Any]]] = None
+    auto_generate_variants: bool = True
+    num_variants: int = Field(2, ge=2, le=5)
+    test_config: Optional[Dict[str, Any]] = None
+
+
+class VisualBuilderBlockUpdate(BaseModel):
+    """Update visual builder block"""
+    template_id: str
+    block_id: str
+    content: Dict[str, Any]
+    settings: Optional[Dict[str, Any]] = None
+
+
+class VisualBuilderTemplateCreate(BaseModel):
+    """Create template with visual builder"""
+    name: str
+    category: str = "custom"
+    blocks: Optional[List[Dict[str, Any]]] = None
+    design_settings: Optional[Dict[str, Any]] = None
+    use_ai_design: bool = False
 
 
 # Email Lists & Subscribers
@@ -793,4 +814,368 @@ async def get_email_dashboard(
             "Create dynamic segments to target engaged subscribers",
             "Set up a re-engagement automation for inactive subscribers"
         ]
+    }
+
+
+# Visual Builder Endpoints
+
+@router.post("/templates/visual-builder")
+async def create_visual_template(
+    workspace_id: str,
+    request: VisualBuilderTemplateCreate,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Create email template using visual builder"""
+    
+    builder_service = EmailVisualBuilderService()
+    
+    # Apply AI design if requested
+    if request.use_ai_design:
+        # Get workspace info for AI
+        result = await db.execute(
+            select(Workspace).where(Workspace.id == workspace_id)
+        )
+        workspace = result.scalar_one_or_none()
+        
+        if workspace:
+            business_info = {
+                "name": workspace.name,
+                "industry": workspace.industry or "general"
+            }
+            
+            design_suggestions = await builder_service.apply_ai_design(
+                template_id="temp",
+                business_info=business_info,
+                campaign_goal="engagement"
+            )
+            
+            if request.design_settings:
+                request.design_settings.update(design_suggestions)
+            else:
+                request.design_settings = design_suggestions
+    
+    # Create template
+    template = await builder_service.create_template(
+        workspace_id=workspace_id,
+        name=request.name,
+        category=request.category,
+        blocks=request.blocks,
+        design_settings=request.design_settings
+    )
+    
+    # Save to database
+    db_template = EmailTemplate(
+        workspace_id=workspace_id,
+        name=request.name,
+        category=request.category,
+        content=template["html"],
+        design_system=template["design"],
+        is_responsive=True
+    )
+    
+    db.add(db_template)
+    await db.commit()
+    
+    return {
+        "template_id": str(db_template.id),
+        "preview_url": template["preview_url"],
+        "blocks": template["blocks"],
+        "message": "Template created successfully"
+    }
+
+
+@router.put("/templates/visual-builder/blocks")
+async def update_template_block(
+    request: VisualBuilderBlockUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Update a block in visual template"""
+    
+    builder_service = EmailVisualBuilderService()
+    
+    updated_block = await builder_service.update_block(
+        template_id=request.template_id,
+        block_id=request.block_id,
+        content=request.content,
+        settings=request.settings
+    )
+    
+    return updated_block
+
+
+@router.post("/templates/visual-builder/blocks")
+async def add_template_block(
+    template_id: str,
+    block_type: str,
+    position: int,
+    content: Optional[Dict[str, Any]] = None,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Add new block to template"""
+    
+    builder_service = EmailVisualBuilderService()
+    
+    new_block = await builder_service.add_block(
+        template_id=template_id,
+        block_type=block_type,
+        position=position,
+        content=content
+    )
+    
+    return new_block
+
+
+@router.post("/templates/{template_id}/preview")
+async def preview_template(
+    template_id: str,
+    device: str = "desktop",
+    preview_data: Optional[Dict[str, Any]] = None,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Preview template with sample data"""
+    
+    builder_service = EmailVisualBuilderService()
+    
+    preview = await builder_service.preview_template(
+        template_id=template_id,
+        preview_data=preview_data,
+        device=device
+    )
+    
+    return preview
+
+
+@router.post("/templates/import-html")
+async def import_html_template(
+    workspace_id: str,
+    html_content: str,
+    template_name: str,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Import HTML as editable template"""
+    
+    builder_service = EmailVisualBuilderService()
+    
+    template = await builder_service.import_from_html(
+        html_content=html_content,
+        workspace_id=workspace_id,
+        template_name=template_name
+    )
+    
+    # Save to database
+    db_template = EmailTemplate(
+        workspace_id=workspace_id,
+        name=template_name,
+        category="imported",
+        content=template["html"],
+        design_system=template["design"],
+        is_responsive=True
+    )
+    
+    db.add(db_template)
+    await db.commit()
+    
+    return {
+        "template_id": str(db_template.id),
+        "blocks": template["blocks"],
+        "message": "HTML imported successfully"
+    }
+
+
+# A/B Testing Endpoints
+
+@router.post("/ab-tests")
+async def create_ab_test(
+    workspace_id: str,
+    request: ABTestCreate,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Create A/B test for email campaign"""
+    
+    ab_service = EmailABTestingService()
+    
+    # Generate variants if requested
+    if request.auto_generate_variants and not request.variants:
+        # Get campaign details for context
+        result = await db.execute(
+            select(EmailCampaign).where(EmailCampaign.id == request.campaign_id)
+        )
+        campaign = result.scalar_one_or_none()
+        
+        if not campaign:
+            raise HTTPException(status_code=404, detail="Campaign not found")
+        
+        base_content = {
+            "subject": campaign.subject_line,
+            "body": campaign.content,
+            "from_name": campaign.from_name
+        }
+        
+        variants = await ab_service.generate_test_variants(
+            base_content=base_content,
+            test_type=request.test_type,
+            num_variants=request.num_variants,
+            optimization_goal="click_rate"
+        )
+    else:
+        variants = request.variants or []
+    
+    # Create test
+    test = await ab_service.create_ab_test(
+        campaign_id=request.campaign_id,
+        test_type=request.test_type,
+        variants=variants,
+        test_config=request.test_config
+    )
+    
+    return {
+        "test_id": test["id"],
+        "test_type": test["test_type"],
+        "variants": test["variants"],
+        "config": test["config"],
+        "message": "A/B test created successfully"
+    }
+
+
+@router.post("/ab-tests/{test_id}/start")
+async def start_ab_test(
+    test_id: str,
+    list_id: str,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Start A/B test with recipient list"""
+    
+    # Get recipients
+    result = await db.execute(
+        select(EmailSubscriber)
+        .where(
+            and_(
+                EmailSubscriber.list_id == list_id,
+                EmailSubscriber.is_active == True
+            )
+        )
+    )
+    subscribers = result.scalars().all()
+    
+    recipient_list = [s.email for s in subscribers]
+    
+    ab_service = EmailABTestingService()
+    
+    start_result = await ab_service.start_test(
+        test_id=test_id,
+        recipient_list=recipient_list
+    )
+    
+    return start_result
+
+
+@router.get("/ab-tests/{test_id}/results")
+async def get_ab_test_results(
+    test_id: str,
+    include_predictions: bool = True,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get A/B test results with statistical analysis"""
+    
+    ab_service = EmailABTestingService()
+    
+    results = await ab_service.get_test_results(
+        test_id=test_id,
+        include_predictions=include_predictions
+    )
+    
+    return results
+
+
+@router.put("/ab-tests/{test_id}/metrics")
+async def update_ab_test_metrics(
+    test_id: str,
+    variant_id: str,
+    metric_type: str,
+    value: float = 1.0,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Update A/B test metrics (for tracking events)"""
+    
+    ab_service = EmailABTestingService()
+    
+    update_result = await ab_service.update_metrics(
+        test_id=test_id,
+        variant_id=variant_id,
+        metric_type=metric_type,
+        value=value
+    )
+    
+    return update_result
+
+
+@router.get("/ab-tests/optimization-insights")
+async def get_optimization_insights(
+    workspace_id: str,
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Get ML-powered optimization insights from historical tests"""
+    
+    # Get historical test data (mock for now)
+    historical_tests = [
+        {
+            "test_type": "subject_line",
+            "variants": [
+                {"id": "v1", "approach": "emotional"},
+                {"id": "v2", "approach": "urgency"}
+            ],
+            "metrics": {
+                "variants_performance": {
+                    "v1": {"sent": 1000, "opens": 250, "clicks": 50, "conversions": 10},
+                    "v2": {"sent": 1000, "opens": 300, "clicks": 75, "conversions": 20}
+                }
+            },
+            "winner": {"id": "v2"}
+        }
+    ]
+    
+    ab_service = EmailABTestingService()
+    
+    insights = await ab_service.optimize_future_campaigns(
+        workspace_id=workspace_id,
+        historical_tests=historical_tests
+    )
+    
+    return insights
+
+
+@router.post("/ab-tests/generate-variants")
+async def generate_test_variants(
+    test_type: str,
+    num_variants: int = 2,
+    base_content: Dict[str, Any] = {},
+    optimization_goal: str = "click_rate",
+    current_user: User = Depends(get_current_active_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Generate A/B test variants using AI"""
+    
+    ab_service = EmailABTestingService()
+    
+    variants = await ab_service.generate_test_variants(
+        base_content=base_content,
+        test_type=test_type,
+        num_variants=num_variants,
+        optimization_goal=optimization_goal
+    )
+    
+    return {
+        "variants": variants,
+        "test_type": test_type,
+        "optimization_goal": optimization_goal
     }

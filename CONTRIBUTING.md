@@ -1,136 +1,155 @@
-# Contributing to HODOS Marketing Platform
+# HODOS Marketing Platform - Development Guidelines
 
-Thank you for your interest in contributing to HODOS Marketing! We welcome contributions from the community.
+## Important Notice
 
-## How to Contribute
+HODOS Marketing Platform is **proprietary commercial software**. This is NOT an open source project. 
 
-### 1. Fork the Repository
-- Fork the repo to your GitHub account
-- Clone your fork locally
+These guidelines are for:
+- Internal HODOS development team members
+- Authorized contractors with signed agreements
+- Partner developers with licensing agreements
+
+## Access Requirements
+
+Before accessing the codebase, you must have:
+1. Signed Non-Disclosure Agreement (NDA)
+2. Signed development/contractor agreement
+3. Been granted repository access by HODOS management
+
+## Development Process
+
+### 1. Getting Access
+- Contact: dev-access@hodos.marketing
+- Provide your GitHub username
+- Sign required agreements
+- Await access approval
+
+### 2. Development Environment
 ```bash
-git clone https://github.com/YOUR_USERNAME/hodos-marketing-platform.git
-cd hodos-marketing-platform
+# After being granted access
+git clone https://github.com/hodos-private/marketing-platform.git
+cd marketing-platform
+
+# Use provided credentials for private registries
+npm config set @hodos:registry https://npm.hodos.marketing
+npm config set //npm.hodos.marketing/:_authToken YOUR_TOKEN
 ```
 
-### 2. Create a Branch
-```bash
-git checkout -b feature/your-feature-name
-```
+### 3. Code Standards
 
-### 3. Make Your Changes
-- Write clean, documented code
-- Follow the existing code style
-- Add tests for new features
-- Update documentation as needed
+#### Security First
+- Never commit API keys or secrets
+- Use environment variables
+- Follow OWASP guidelines
+- Report security issues immediately to security@hodos.marketing
 
-### 4. Test Your Changes
-```bash
-# Backend tests
-cd backend
-pytest
-
-# Frontend tests
-cd frontend
-npm test
-```
-
-### 5. Commit Your Changes
-```bash
-git add .
-git commit -m "feat: add amazing new feature"
-```
-
-Follow conventional commits:
-- `feat:` new feature
-- `fix:` bug fix
-- `docs:` documentation changes
-- `style:` formatting changes
-- `refactor:` code refactoring
-- `test:` test additions/changes
-- `chore:` maintenance tasks
-
-### 6. Push and Create PR
-```bash
-git push origin feature/your-feature-name
-```
-
-Then create a Pull Request on GitHub.
-
-## Development Setup
-
-### Backend
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
-
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-## Code Standards
-
-### Python (Backend)
+#### Python Guidelines
 - Follow PEP 8
-- Use type hints
-- Document functions with docstrings
-- Keep functions small and focused
+- Type hints required
+- 100% test coverage for new features
+- Docstrings for all public methods
 
-### TypeScript (Frontend)
-- Use TypeScript strict mode
-- Follow React best practices
-- Use functional components
-- Implement proper error handling
+#### TypeScript Guidelines
+- Strict mode enabled
+- No `any` types
+- React functional components only
+- Comprehensive prop types
 
-### AI Integration
-- Always validate AI outputs
-- Implement rate limiting
-- Cache responses when appropriate
-- Handle API failures gracefully
+### 4. Intellectual Property
 
-## Testing
+**All code written for HODOS Marketing Platform becomes property of HODOS Marketing.**
 
-### Backend Testing
-- Unit tests for all services
-- Integration tests for API endpoints
-- Mock external services
-- Aim for 80%+ coverage
+- Do not copy code to personal projects
+- Do not share code snippets publicly
+- All algorithms and methods are proprietary
+- Violations will result in legal action
 
-### Frontend Testing
-- Component tests with React Testing Library
-- E2E tests for critical flows
-- Visual regression tests
-- Accessibility tests
+### 5. Commit Guidelines
 
-## Documentation
+```bash
+# Format: type(scope): message
+feat(agents): add LinkedIn specialist agent
+fix(billing): correct subscription calculation
+docs(api): update endpoint documentation
+perf(db): optimize campaign queries
+```
 
-- Update README.md for new features
-- Document API changes in OpenAPI/Swagger
-- Add inline code comments for complex logic
-- Update ARCHITECTURE.md for structural changes
+### 6. Code Review Process
 
-## Pull Request Process
+1. All code must be reviewed by senior developers
+2. Security review required for:
+   - Authentication changes
+   - Payment processing
+   - Data access modifications
+   - External API integrations
 
-1. Ensure all tests pass
-2. Update documentation
-3. Add description of changes
-4. Link related issues
-5. Request review from maintainers
+3. Performance review required for:
+   - Database schema changes
+   - API endpoint modifications
+   - AI agent implementations
 
-## Questions?
+### 7. Testing Requirements
 
-Feel free to open an issue for:
-- Bug reports
-- Feature requests
-- Documentation improvements
-- General questions
+- Unit tests: Required for all functions
+- Integration tests: Required for API endpoints
+- E2E tests: Required for critical user flows
+- Performance tests: Required for data-heavy operations
 
-## License
+```bash
+# Minimum test coverage
+- Overall: 85%
+- Critical paths: 95%
+- New features: 100%
+```
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+### 8. Documentation
+
+Required documentation:
+- API endpoints (OpenAPI/Swagger)
+- Database schema changes
+- AI agent configurations
+- Integration guides
+- Performance benchmarks
+
+### 9. Deployment Process
+
+1. Feature branches deploy to dev environment
+2. Main branch deploys to staging
+3. Tagged releases deploy to production
+4. All deployments require approval
+
+### 10. Communication Channels
+
+- **Slack**: #hodos-dev (internal only)
+- **Issues**: GitHub Issues (private repo)
+- **Security**: security@hodos.marketing
+- **Questions**: dev-team@hodos.marketing
+
+## Confidentiality Agreement
+
+By accessing this codebase, you agree to:
+
+1. Maintain strict confidentiality of all code, algorithms, and business logic
+2. Not discuss implementation details outside of authorized channels
+3. Not use learned techniques in competing products
+4. Return or destroy all code copies upon termination of agreement
+5. Report any unauthorized access or security concerns immediately
+
+## Legal Consequences
+
+Unauthorized sharing, copying, or distribution of this code will result in:
+- Immediate termination of access
+- Legal action for breach of contract
+- Pursuit of damages
+- Criminal prosecution where applicable
+
+## Contact Information
+
+- **Development Lead**: dev-lead@hodos.marketing
+- **Security Team**: security@hodos.marketing
+- **Legal Department**: legal@hodos.marketing
+- **HR/Contracts**: contracts@hodos.marketing
+
+---
+
+**© 2024-2025 HODOS Marketing. All Rights Reserved. Proprietary and Confidential.**

@@ -110,7 +110,37 @@ async def generate_ad_copy(
             brand_voice_examples=request.brand_voice_examples
         )
         
-        # TODO: Save to database for history/analytics
+        # Save to database for history/analytics
+        from models import AIContent, ContentType, ContentStatus
+        
+        ai_content = AIContent(
+            workspace_id=current_user.workspace_id if hasattr(current_user, 'workspace_id') else None,
+            created_by=current_user.id,
+            content_type=ContentType.AD_COPY,
+            platform=request.platform,
+            status=ContentStatus.GENERATED,
+            prompt_data={
+                "product_name": request.product_name,
+                "product_description": request.product_description,
+                "target_audience": request.target_audience,
+                "tone": request.tone,
+                "keywords": request.keywords,
+                "call_to_action": request.call_to_action
+            },
+            generated_content=result,
+            metadata={
+                "ai_model": result.get("model_used", "gpt-4"),
+                "generation_time": result.get("generation_time", 0),
+                "token_count": result.get("token_count", 0)
+            }
+        )
+        
+        db.add(ai_content)
+        await db.commit()
+        await db.refresh(ai_content)
+        
+        # Add content ID to result
+        result["content_id"] = str(ai_content.id)
         
         return result
         
@@ -137,6 +167,35 @@ async def generate_email_copy(
             tone=request.tone,
             personalization_fields=request.personalization_fields
         )
+        
+        # Save to database
+        from models import AIContent, ContentType, ContentStatus
+        
+        ai_content = AIContent(
+            workspace_id=current_user.workspace_id if hasattr(current_user, 'workspace_id') else None,
+            created_by=current_user.id,
+            content_type=ContentType.EMAIL,
+            platform="email",
+            status=ContentStatus.GENERATED,
+            prompt_data={
+                "campaign_type": request.campaign_type,
+                "product_info": request.product_info,
+                "target_audience": request.target_audience,
+                "tone": request.tone
+            },
+            generated_content=result,
+            metadata={
+                "ai_model": result.get("model_used", "gpt-4"),
+                "generation_time": result.get("generation_time", 0),
+                "has_personalization": bool(request.personalization_fields)
+            }
+        )
+        
+        db.add(ai_content)
+        await db.commit()
+        await db.refresh(ai_content)
+        
+        result["content_id"] = str(ai_content.id)
         
         return result
         
@@ -209,7 +268,39 @@ async def generate_image(
             enhance_prompt=request.enhance_prompt
         )
         
-        # TODO: Save image metadata to database
+        # Save image metadata to database
+        from models import AIContent, ContentType, ContentStatus
+        
+        ai_content = AIContent(
+            workspace_id=current_user.workspace_id if hasattr(current_user, 'workspace_id') else None,
+            created_by=current_user.id,
+            content_type=ContentType.IMAGE,
+            platform="all",  # Images can be used across platforms
+            status=ContentStatus.GENERATED,
+            prompt_data={
+                "prompt": request.prompt,
+                "style": request.style,
+                "size": request.size,
+                "brand_colors": request.brand_colors,
+                "avoid_elements": request.avoid_elements
+            },
+            generated_content={
+                "image_url": result.get("image_url"),
+                "image_data": result.get("image_data"),
+                "thumbnail_url": result.get("thumbnail_url")
+            },
+            metadata={
+                "prompt_used": result["prompt_used"],
+                "style": result["style"],
+                "size": result["final_size"],
+                "ai_model": result.get("model", "dall-e-3"),
+                "generation_time": result.get("generation_time", 0)
+            }
+        )
+        
+        db.add(ai_content)
+        await db.commit()
+        await db.refresh(ai_content)
         
         return {
             "image": result["image_data"],
@@ -353,14 +444,48 @@ async def get_content_history(
 ) -> List[Dict[str, Any]]:
     """Get user's content generation history"""
     
-    # TODO: Implement database query for content history
+    # Query content history from database
+    from models import AIContent
+    from sqlalchemy import desc
     
-    return [
-        {
-            "id": "1",
-            "content_type": "ad_copy",
-            "platform": "facebook",
-            "created_at": "2024-01-15T10:30:00Z",
-            "preview": "Discover the perfect solution for..."
-        }
-    ]
+    query = select(AIContent).where(
+        AIContent.created_by == current_user.id
+    )
+    
+    if content_type:
+        query = query.where(AIContent.content_type == content_type)
+    
+    query = query.order_by(desc(AIContent.created_at)).limit(limit)
+    
+    result = await db.execute(query)
+    content_items = result.scalars().all()
+    
+    history = []
+    for item in content_items:
+        # Extract preview based on content type
+        preview = ""
+        if item.content_type == ContentType.AD_COPY:
+            content = item.generated_content
+            if isinstance(content, dict):
+                # Get first variation's headline
+                variations = content.get("variations", [])
+                if variations and len(variations) > 0:
+                    preview = variations[0].get("headline", "")
+        elif item.content_type == ContentType.EMAIL:
+            content = item.generated_content
+            if isinstance(content, dict):
+                preview = content.get("subject_line", "")
+        elif item.content_type == ContentType.IMAGE:
+            preview = item.prompt_data.get("prompt", "")[:100] + "..."
+        
+        history.append({
+            "id": str(item.id),
+            "content_type": item.content_type.value,
+            "platform": item.platform,
+            "created_at": item.created_at.isoformat(),
+            "preview": preview,
+            "status": item.status.value,
+            "metadata": item.metadata
+        })
+    
+    return history

@@ -9,6 +9,11 @@ from pydantic import BaseModel
 from core.database import get_db
 from models import User, Campaign, CampaignStatus, Platform, Workspace, WorkspaceMember
 from .auth import get_current_user
+from core.permissions import (
+    CampaignViewPermission, CampaignCreatePermission,
+    CampaignEditPermission, CampaignDeletePermission,
+    check_resource_permission, Permission
+)
 
 router = APIRouter()
 
@@ -65,10 +70,14 @@ async def check_workspace_access(
 async def create_campaign(
     campaign_data: CampaignCreate,
     current_user: User = Depends(get_current_user),
+    _: User = CampaignCreatePermission,
     db: AsyncSession = Depends(get_db)
 ):
     # Check workspace access
-    if not await check_workspace_access(campaign_data.workspace_id, current_user, db):
+    if not await check_resource_permission(
+        current_user, "workspace", str(campaign_data.workspace_id), 
+        Permission.WORKSPACE_VIEW, db
+    ):
         raise HTTPException(status_code=403, detail="Access denied to workspace")
     
     # Create campaign
@@ -110,10 +119,14 @@ async def list_campaigns(
     limit: int = 10,
     offset: int = 0,
     current_user: User = Depends(get_current_user),
+    _: User = CampaignViewPermission,
     db: AsyncSession = Depends(get_db)
 ):
     # Check workspace access
-    if not await check_workspace_access(workspace_id, current_user, db):
+    if not await check_resource_permission(
+        current_user, "workspace", str(workspace_id), 
+        Permission.WORKSPACE_VIEW, db
+    ):
         raise HTTPException(status_code=403, detail="Access denied to workspace")
     
     # Build query
@@ -153,6 +166,7 @@ async def list_campaigns(
 async def get_campaign(
     campaign_id: UUID,
     current_user: User = Depends(get_current_user),
+    _: User = CampaignViewPermission,
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -163,8 +177,11 @@ async def get_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     
-    # Check workspace access
-    if not await check_workspace_access(campaign.workspace_id, current_user, db):
+    # Check resource-specific permission
+    if not await check_resource_permission(
+        current_user, "campaign", str(campaign_id), 
+        Permission.CAMPAIGN_VIEW, db
+    ):
         raise HTTPException(status_code=403, detail="Access denied")
     
     return CampaignResponse(
@@ -189,6 +206,7 @@ async def update_campaign(
     campaign_id: UUID,
     campaign_update: CampaignUpdate,
     current_user: User = Depends(get_current_user),
+    _: User = CampaignEditPermission,
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -199,8 +217,11 @@ async def update_campaign(
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
     
-    # Check workspace access
-    if not await check_workspace_access(campaign.workspace_id, current_user, db):
+    # Check resource-specific permission
+    if not await check_resource_permission(
+        current_user, "campaign", str(campaign_id), 
+        Permission.CAMPAIGN_EDIT, db
+    ):
         raise HTTPException(status_code=403, detail="Access denied")
     
     # Update fields

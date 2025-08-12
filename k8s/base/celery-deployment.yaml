@@ -1,0 +1,275 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hodos-celery-worker
+  namespace: hodos-marketing
+  labels:
+    app: hodos-celery
+    component: worker
+    queue: default
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: hodos-celery
+      component: worker
+      queue: default
+  template:
+    metadata:
+      labels:
+        app: hodos-celery
+        component: worker
+        queue: default
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+    spec:
+      serviceAccountName: hodos-celery
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: celery-worker
+        image: hodos-marketing/backend:latest
+        imagePullPolicy: Always
+        command: ["celery"]
+        args: ["-A", "backend.core.celery_app", "worker", "--loglevel=info", "--concurrency=4", "-Q", "default,email"]
+        env:
+        - name: ENVIRONMENT
+          value: "production"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: redis-url
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: celery-broker-url
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: secret-key
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          exec:
+            command:
+            - celery
+            - -A
+            - backend.core.celery_app
+            - inspect
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 60
+          timeoutSeconds: 10
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/uploads
+        - name: temp
+          mountPath: /tmp
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: hodos-uploads-pvc
+      - name: temp
+        emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hodos-celery-worker-ai
+  namespace: hodos-marketing
+  labels:
+    app: hodos-celery
+    component: worker
+    queue: ai
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: hodos-celery
+      component: worker
+      queue: ai
+  template:
+    metadata:
+      labels:
+        app: hodos-celery
+        component: worker
+        queue: ai
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+    spec:
+      serviceAccountName: hodos-celery
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: celery-worker-ai
+        image: hodos-marketing/backend:latest
+        imagePullPolicy: Always
+        command: ["celery"]
+        args: ["-A", "backend.core.celery_app", "worker", "--loglevel=info", "--concurrency=2", "-Q", "ai,ml"]
+        env:
+        - name: ENVIRONMENT
+          value: "production"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: redis-url
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: celery-broker-url
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: openai-api-key
+        - name: ANTHROPIC_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: anthropic-api-key
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "500m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - celery
+            - -A
+            - backend.core.celery_app
+            - inspect
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 60
+          timeoutSeconds: 10
+        volumeMounts:
+        - name: uploads
+          mountPath: /app/uploads
+        - name: temp
+          mountPath: /tmp
+      volumes:
+      - name: uploads
+        persistentVolumeClaim:
+          claimName: hodos-uploads-pvc
+      - name: temp
+        emptyDir: {}
+      nodeSelector:
+        workload: ai
+      tolerations:
+      - key: "workload"
+        operator: "Equal"
+        value: "ai"
+        effect: "NoSchedule"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hodos-celery-beat
+  namespace: hodos-marketing
+  labels:
+    app: hodos-celery
+    component: beat
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: hodos-celery
+      component: beat
+  template:
+    metadata:
+      labels:
+        app: hodos-celery
+        component: beat
+    spec:
+      serviceAccountName: hodos-celery
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: celery-beat
+        image: hodos-marketing/backend:latest
+        imagePullPolicy: Always
+        command: ["celery"]
+        args: ["-A", "backend.core.celery_app", "beat", "--loglevel=info", "--scheduler", "django_celery_beat.schedulers:DatabaseScheduler"]
+        env:
+        - name: ENVIRONMENT
+          value: "production"
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: redis-url
+        - name: CELERY_BROKER_URL
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: celery-broker-url
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: celerybeat-schedule
+          mountPath: /app/celerybeat-schedule
+      volumes:
+      - name: celerybeat-schedule
+        persistentVolumeClaim:
+          claimName: hodos-celerybeat-pvc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hodos-celery
+  namespace: hodos-marketing
+  labels:
+    app: hodos-celery

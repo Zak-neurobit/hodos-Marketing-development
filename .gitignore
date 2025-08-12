@@ -80,3 +80,7 @@ Thumbs.db
 *.key
 secrets/
 credentials/
+
+# Requirements system (private)
+requirements/
+!requirements/index.md

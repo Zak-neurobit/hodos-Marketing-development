@@ -194,8 +194,8 @@ class InvoiceLineItem(Base):
     # Type
     type = Column(String(50), nullable=False)  # subscription, usage, addon
     
-    # Metadata
-    metadata = Column(JSON, default=dict)
+    # Additional data
+    extra_data = Column(JSON, default=dict)
     
     created_at = Column(DateTime, default=datetime.utcnow)
     
@@ -222,8 +222,8 @@ class UsageRecord(Base):
     quantity = Column(Integer, default=1)
     credits_used = Column(Integer, default=0)
     
-    # Metadata
-    metadata = Column(JSON, default=dict)
+    # Additional data
+    extra_data = Column(JSON, default=dict)
     
     # Timestamp
     recorded_at = Column(DateTime, default=datetime.utcnow, nullable=False)
@@ -291,9 +291,9 @@ class Coupon(Base):
     # Status
     is_active = Column(Boolean, default=True)
     
-    # Metadata
+    # Additional info
     description = Column(String(500))
-    metadata = Column(JSON, default=dict)
+    extra_data = Column(JSON, default=dict)
     
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

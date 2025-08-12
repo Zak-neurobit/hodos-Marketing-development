@@ -1,6 +1,6 @@
 """
 SMS & WhatsApp Marketing Service
-Revolutionary messaging that exceeds Twilio, MessageBird, and all competitors
+Revolutionary messaging with AI superpowers integrated with GoHighLevel CRM
 """
 
 import asyncio
@@ -31,9 +31,7 @@ class MessagingService:
     def __init__(self):
         self.ai_service = AIContentService()
         self.client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-        self.twilio_sid = getattr(settings, "TWILIO_ACCOUNT_SID", "")
-        self.twilio_token = getattr(settings, "TWILIO_AUTH_TOKEN", "")
-        self.whatsapp_api_key = getattr(settings, "WHATSAPP_API_KEY", "")
+        # Using GHL for all messaging instead of Twilio
         
     # AI-Powered Content Generation
     

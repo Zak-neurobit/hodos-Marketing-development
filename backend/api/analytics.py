@@ -7,6 +7,7 @@ from sqlalchemy import select, func
 from pydantic import BaseModel
 
 from core.database import get_db
+from core.cache import cache_endpoint, cache_query, CacheInvalidator
 from models import User, Campaign, Platform, WorkspaceMember
 from .auth import get_current_user
 
@@ -76,6 +77,7 @@ def calculate_metrics(campaign: Campaign) -> PerformanceMetrics:
 
 
 @router.get("/dashboard/{workspace_id}", response_model=DashboardStats)
+@cache_endpoint(ttl=300, vary_by=["user", "query"])  # Cache for 5 minutes
 async def get_dashboard_stats(
     workspace_id: UUID,
     period: Optional[str] = "7d",  # 7d, 30d, 90d
@@ -138,6 +140,7 @@ async def get_dashboard_stats(
 
 
 @router.get("/campaigns/{campaign_id}/performance", response_model=CampaignPerformance)
+@cache_endpoint(ttl=180, vary_by=["user", "query"])  # Cache for 3 minutes
 async def get_campaign_performance(
     campaign_id: UUID,
     period: Optional[str] = "7d",

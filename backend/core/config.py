@@ -32,16 +32,26 @@ class Settings(BaseSettings):
     FACEBOOK_APP_ID: Optional[str] = None
     FACEBOOK_APP_SECRET: Optional[str] = None
     GOOGLE_ADS_DEVELOPER_TOKEN: Optional[str] = None
+    GOOGLE_ADS_CLIENT_ID: Optional[str] = None
+    GOOGLE_ADS_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_ADS_REFRESH_TOKEN: Optional[str] = None
     TIKTOK_APP_ID: Optional[str] = None
     TIKTOK_APP_SECRET: Optional[str] = None
+    LINKEDIN_CLIENT_ID: Optional[str] = None
+    LINKEDIN_CLIENT_SECRET: Optional[str] = None
     
     # Storage
     AWS_ACCESS_KEY_ID: Optional[str] = None
     AWS_SECRET_ACCESS_KEY: Optional[str] = None
+    AWS_REGION: str = "us-east-1"
     S3_BUCKET_NAME: Optional[str] = None
     
     # Email
     SENDGRID_API_KEY: Optional[str] = None
+    DEFAULT_FROM_EMAIL: str = "noreply@hodos.ai"
+    DEFAULT_FROM_NAME: str = "HODOS Marketing"
+    SUPPORT_EMAIL: str = "support@hodos.ai"
+    FRONTEND_URL: str = "https://app.hodos.ai"
     
     # Monitoring
     SENTRY_DSN: Optional[str] = None
@@ -51,11 +61,21 @@ class Settings(BaseSettings):
     STRIPE_PUBLISHABLE_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
     
+    # GoHighLevel Integration
+    GHL_API_KEY: Optional[str] = None
+    GHL_LOCATION_ID: Optional[str] = None
+    GHL_WEBHOOK_SECRET: Optional[str] = None
+    
     # SSO
     GOOGLE_CLIENT_ID: Optional[str] = None
     GOOGLE_CLIENT_SECRET: Optional[str] = None
     MICROSOFT_CLIENT_ID: Optional[str] = None
     MICROSOFT_CLIENT_SECRET: Optional[str] = None
+    
+    # Google Ads API (YouTube Ads)
+    GOOGLE_ADS_DEVELOPER_TOKEN: Optional[str] = None
+    GOOGLE_ADS_REFRESH_TOKEN: Optional[str] = None
+    GOOGLE_ADS_LOGIN_CUSTOMER_ID: Optional[str] = None
     
     # Integration settings
     API_URL: str = "https://api.hodos.ai"

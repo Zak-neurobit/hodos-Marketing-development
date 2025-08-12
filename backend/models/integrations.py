@@ -22,7 +22,7 @@ class IntegrationType(str, Enum):
     PIPEDRIVE = "pipedrive"
     MAILCHIMP = "mailchimp"
     SENDGRID = "sendgrid"
-    TWILIO = "twilio"
+    GOHIGHLEVEL = "gohighlevel"
     GOOGLE_SHEETS = "google_sheets"
     WEBHOOK = "webhook"
     CUSTOM_API = "custom_api"
