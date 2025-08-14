@@ -1,49 +1,57 @@
-"""
-AR/VR Preview API endpoints
-Augmented and Virtual Reality ad preview capabilities
+"""AR/VR Preview API endpoints
+Augmented and Virtual Reality ad preview capabilities.
 """
 
-from typing import Dict, Any, List, Optional
-from datetime import datetime
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect, UploadFile, File
-from fastapi.responses import FileResponse, StreamingResponse
-from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi import (
+    APIRouter,
+    Depends,
+    HTTPException,
+    Query,
+    WebSocket,
+    WebSocketDisconnect,
+)
 from loguru import logger
-import json
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import get_current_user
 from core.database import get_db
-from core.auth import get_current_user, get_current_workspace
 from core.rate_limiter import rate_limit
 from models import User, Workspace
 from services.ar_vr_preview_service import (
-    ar_vr_preview_service,
-    PreviewType,
+    ContentFormat,
     DeviceType,
-    ContentFormat
+    PreviewType,
+    ar_vr_preview_service,
 )
 
-
 router = APIRouter(prefix="/api/v1/ar-vr")
+
+
+async def get_current_workspace(current_user: User = Depends(get_current_user)) -> Workspace:
+    """Get current workspace for the user."""
+    # For now, return None as a placeholder - should be implemented properly
+    return None
 
 
 @router.post("/preview")
 @rate_limit(tier="premium")
 async def create_ar_vr_preview(
     campaign_id: str,
-    creative_data: Dict[str, Any],
+    creative_data: dict[str, Any],
     preview_type: PreviewType,
     device_type: DeviceType = Query(DeviceType.MOBILE_AR),
-    options: Optional[Dict[str, Any]] = None,
+    options: dict[str, Any] | None = None,
     current_user: User = Depends(get_current_user),
     workspace: Workspace = Depends(get_current_workspace),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """
-    Create AR/VR preview for campaign creative
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Create AR/VR preview for campaign creative.
+
     Generate immersive preview experiences for your ads
     """
-    
     try:
         preview = await ar_vr_preview_service.create_ar_preview(
             campaign_id=campaign_id,
@@ -51,18 +59,18 @@ async def create_ar_vr_preview(
             preview_type=preview_type,
             device_type=device_type,
             options=options,
-            db=db
+            db=db,
         )
-        
+
         return {
             "status": "success",
-            "data": preview
+            "data": preview,
         }
-    
+
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        logger.error(f"Failed to create AR/VR preview: {str(e)}")
+        logger.error(f"Failed to create AR/VR preview: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to create preview")
 
 
@@ -70,22 +78,20 @@ async def create_ar_vr_preview(
 @rate_limit(tier="enterprise")
 async def create_batch_previews(
     campaign_id: str,
-    creatives: List[Dict[str, Any]],
+    creatives: list[dict[str, Any]],
     preview_type: PreviewType,
-    device_types: List[DeviceType] = Query(default=[DeviceType.MOBILE_AR]),
+    device_types: list[DeviceType] = Query(default=[DeviceType.MOBILE_AR]),
     current_user: User = Depends(get_current_user),
     workspace: Workspace = Depends(get_current_workspace),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """
-    Create AR/VR previews for multiple creatives
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Create AR/VR previews for multiple creatives.
+
     Batch generate previews for campaign variations
     """
-    
     previews = []
     errors = []
-    
+
     for creative in creatives:
         for device_type in device_types:
             try:
@@ -94,23 +100,23 @@ async def create_batch_previews(
                     creative_data=creative,
                     preview_type=preview_type,
                     device_type=device_type,
-                    db=db
+                    db=db,
                 )
                 previews.append(preview)
             except Exception as e:
                 errors.append({
                     "creative": creative.get("name", "Unknown"),
                     "device_type": device_type.value,
-                    "error": str(e)
+                    "error": str(e),
                 })
-    
+
     return {
         "status": "success",
         "data": {
             "previews": previews,
             "total": len(previews),
-            "errors": errors
-        }
+            "errors": errors,
+        },
     }
 
 
@@ -118,24 +124,22 @@ async def create_batch_previews(
 @rate_limit(tier="standard")
 async def get_preview_details(
     asset_id: str,
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Get AR/VR preview details
-    
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Get AR/VR preview details.
+
     Retrieve information about a specific preview
     """
-    
     from core.cache import cache_service
-    
+
     asset_data = await cache_service.get(f"ar_asset:{asset_id}")
-    
+
     if not asset_data:
         raise HTTPException(status_code=404, detail="Preview not found")
-    
+
     return {
         "status": "success",
-        "data": asset_data
+        "data": asset_data,
     }
 
 
@@ -146,15 +150,13 @@ async def start_preview_session(
     creative_id: str,
     asset_id: str,
     device_type: DeviceType,
-    device_info: Optional[Dict[str, Any]] = None,
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Start AR/VR preview session
-    
+    device_info: dict[str, Any] | None = None,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Start AR/VR preview session.
+
     Initialize analytics tracking for preview session
     """
-    
     try:
         session = await ar_vr_preview_service.start_preview_session(
             user_id=str(current_user.id),
@@ -162,16 +164,16 @@ async def start_preview_session(
             creative_id=creative_id,
             asset_id=asset_id,
             device_type=device_type,
-            device_info=device_info
+            device_info=device_info,
         )
-        
+
         return {
             "status": "success",
-            "data": session
+            "data": session,
         }
-    
+
     except Exception as e:
-        logger.error(f"Failed to start session: {str(e)}")
+        logger.error(f"Failed to start session: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to start session")
 
 
@@ -180,27 +182,25 @@ async def start_preview_session(
 async def track_session_event(
     session_id: str,
     event_type: str = Query(..., regex="^(interaction|gaze|performance|custom)$"),
-    event_data: Dict[str, Any] = {},
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Track AR/VR session event
-    
+    event_data: dict[str, Any] = {},
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Track AR/VR session event.
+
     Send analytics events from preview session
     """
-    
     success = await ar_vr_preview_service.track_preview_event(
         session_id=session_id,
         event_type=event_type,
-        event_data=event_data
+        event_data=event_data,
     )
-    
+
     if not success:
         raise HTTPException(status_code=404, detail="Session not found")
-    
+
     return {
         "status": "success",
-        "message": "Event tracked"
+        "message": "Event tracked",
     }
 
 
@@ -208,33 +208,31 @@ async def track_session_event(
 @rate_limit(tier="premium")
 async def get_preview_analytics(
     campaign_id: str,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None,
-    device_type: Optional[DeviceType] = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    device_type: DeviceType | None = None,
     current_user: User = Depends(get_current_user),
-    workspace: Workspace = Depends(get_current_workspace)
-) -> Dict[str, Any]:
-    """
-    Get AR/VR preview analytics
-    
+    workspace: Workspace = Depends(get_current_workspace),
+) -> dict[str, Any]:
+    """Get AR/VR preview analytics.
+
     View engagement metrics for preview sessions
     """
-    
     try:
         analytics = await ar_vr_preview_service.get_preview_analytics(
             campaign_id=campaign_id,
             start_date=start_date,
             end_date=end_date,
-            device_type=device_type
+            device_type=device_type,
         )
-        
+
         return {
             "status": "success",
-            "data": analytics
+            "data": analytics,
         }
-    
+
     except Exception as e:
-        logger.error(f"Failed to get analytics: {str(e)}")
+        logger.error(f"Failed to get analytics: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to get analytics")
 
 
@@ -243,53 +241,49 @@ async def get_preview_analytics(
 async def export_ar_content(
     asset_id: str,
     format: ContentFormat,
-    options: Optional[Dict[str, Any]] = None,
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Export AR/VR content
-    
+    options: dict[str, Any] | None = None,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Export AR/VR content.
+
     Download preview assets in specific format
     """
-    
     try:
         export_data = await ar_vr_preview_service.export_ar_content(
             asset_id=asset_id,
             format=format,
-            options=options
+            options=options,
         )
-        
+
         return {
             "status": "success",
-            "data": export_data
+            "data": export_data,
         }
-    
+
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
-        logger.error(f"Failed to export content: {str(e)}")
+        logger.error(f"Failed to export content: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to export content")
 
 
 @router.get("/devices")
 @rate_limit(tier="standard")
-async def get_supported_devices() -> Dict[str, Any]:
-    """
-    Get supported AR/VR devices
-    
+async def get_supported_devices() -> dict[str, Any]:
+    """Get supported AR/VR devices.
+
     List all compatible devices and their capabilities
     """
-    
     devices = []
-    
+
     for device in DeviceType:
         device_info = {
             "id": device.value,
             "name": device.value.replace("_", " ").title(),
             "supported_formats": [],
-            "capabilities": []
+            "capabilities": [],
         }
-        
+
         # Add device-specific information
         if device == DeviceType.MOBILE_AR:
             device_info["supported_formats"] = ["gltf", "glb", "usdz"]
@@ -311,37 +305,35 @@ async def get_supported_devices() -> Dict[str, Any]:
             device_info["supported_formats"] = ["gltf", "glb"]
             device_info["capabilities"] = ["marker_tracking", "image_tracking"]
             device_info["platforms"] = ["Web Browser"]
-        
+
         devices.append(device_info)
-    
+
     return {
         "status": "success",
         "data": {
             "devices": devices,
-            "total": len(devices)
-        }
+            "total": len(devices),
+        },
     }
 
 
 @router.get("/preview-types")
 @rate_limit(tier="standard")
-async def get_preview_types() -> Dict[str, Any]:
-    """
-    Get available AR/VR preview types
-    
+async def get_preview_types() -> dict[str, Any]:
+    """Get available AR/VR preview types.
+
     List all preview experiences and their features
     """
-    
     preview_types = []
-    
+
     for preview_type in PreviewType:
         type_info = {
             "id": preview_type.value,
             "name": preview_type.value.replace("_", " ").title(),
             "description": "",
-            "compatible_devices": []
+            "compatible_devices": [],
         }
-        
+
         # Add type-specific information
         if preview_type == PreviewType.AR_MARKER:
             type_info["description"] = "Track printed markers or images to display AR content"
@@ -361,32 +353,30 @@ async def get_preview_types() -> Dict[str, Any]:
         elif preview_type == PreviewType.MIXED_REALITY:
             type_info["description"] = "Blend digital content with the real world"
             type_info["compatible_devices"] = ["hololens", "magic_leap", "apple_vision_pro"]
-        
+
         preview_types.append(type_info)
-    
+
     return {
         "status": "success",
         "data": {
             "preview_types": preview_types,
-            "total": len(preview_types)
-        }
+            "total": len(preview_types),
+        },
     }
 
 
 @router.post("/templates")
 @rate_limit(tier="premium")
 async def get_ar_templates(
-    industry: Optional[str] = None,
-    use_case: Optional[str] = None,
-    device_type: Optional[DeviceType] = None,
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Get AR/VR templates
-    
+    industry: str | None = None,
+    use_case: str | None = None,
+    device_type: DeviceType | None = None,
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Get AR/VR templates.
+
     Browse pre-built AR/VR experiences for quick deployment
     """
-    
     # In production, would fetch from database
     templates = [
         {
@@ -396,7 +386,7 @@ async def get_ar_templates(
             "preview_type": "ar_markerless",
             "industries": ["retail", "ecommerce", "automotive"],
             "features": ["360_view", "color_variations", "size_comparison"],
-            "thumbnail": "https://example.com/templates/product-showcase.jpg"
+            "thumbnail": "https://example.com/templates/product-showcase.jpg",
         },
         {
             "id": "virtual-storefront",
@@ -405,7 +395,7 @@ async def get_ar_templates(
             "preview_type": "vr_interactive",
             "industries": ["retail", "fashion", "furniture"],
             "features": ["product_browsing", "virtual_try_on", "checkout"],
-            "thumbnail": "https://example.com/templates/virtual-store.jpg"
+            "thumbnail": "https://example.com/templates/virtual-store.jpg",
         },
         {
             "id": "location-based-promo",
@@ -414,10 +404,10 @@ async def get_ar_templates(
             "preview_type": "ar_location",
             "industries": ["restaurant", "retail", "entertainment"],
             "features": ["geo_fencing", "special_offers", "navigation"],
-            "thumbnail": "https://example.com/templates/location-promo.jpg"
-        }
+            "thumbnail": "https://example.com/templates/location-promo.jpg",
+        },
     ]
-    
+
     # Filter templates
     filtered = templates
     if industry:
@@ -425,13 +415,13 @@ async def get_ar_templates(
     if device_type:
         # Would filter by device compatibility
         pass
-    
+
     return {
         "status": "success",
         "data": {
             "templates": filtered,
-            "total": len(filtered)
-        }
+            "total": len(filtered),
+        },
     }
 
 
@@ -439,35 +429,33 @@ async def get_ar_templates(
 async def preview_websocket(
     websocket: WebSocket,
     session_id: str,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    WebSocket endpoint for real-time AR/VR preview updates
-    
+    """WebSocket endpoint for real-time AR/VR preview updates.
+
     Stream preview events and performance metrics
     """
-    
     await websocket.accept()
     logger.info(f"AR/VR preview WebSocket connected for session {session_id}")
-    
+
     try:
         while True:
             # Receive data from client
             data = await websocket.receive_json()
-            
+
             # Track event
             await ar_vr_preview_service.track_preview_event(
                 session_id=session_id,
                 event_type=data.get("type", "custom"),
-                event_data=data.get("data", {})
+                event_data=data.get("data", {}),
             )
-            
+
             # Send acknowledgment
             await websocket.send_json({
                 "type": "ack",
-                "timestamp": datetime.utcnow().isoformat()
+                "timestamp": datetime.now(UTC).isoformat(),
             })
-            
+
             # Send performance metrics periodically
             if data.get("type") == "performance":
                 session = ar_vr_preview_service.active_sessions.get(session_id)
@@ -477,27 +465,25 @@ async def preview_websocket(
                         "type": "metrics",
                         "data": {
                             "avg_fps": sum(metrics["fps"][-10:]) / len(metrics["fps"][-10:]) if metrics["fps"] else 0,
-                            "avg_latency": sum(metrics["latency"][-10:]) / len(metrics["latency"][-10:]) if metrics["latency"] else 0
-                        }
+                            "avg_latency": sum(metrics["latency"][-10:]) / len(metrics["latency"][-10:]) if metrics["latency"] else 0,
+                        },
                     })
-    
+
     except WebSocketDisconnect:
         logger.info(f"AR/VR preview WebSocket disconnected for session {session_id}")
     except Exception as e:
-        logger.error(f"WebSocket error: {str(e)}")
+        logger.error(f"WebSocket error: {e!s}")
     finally:
         await websocket.close()
 
 
 @router.get("/guides")
 @rate_limit(tier="standard")
-async def get_implementation_guides() -> Dict[str, Any]:
-    """
-    Get AR/VR implementation guides
-    
+async def get_implementation_guides() -> dict[str, Any]:
+    """Get AR/VR implementation guides.
+
     Access documentation and best practices
     """
-    
     guides = [
         {
             "id": "getting-started",
@@ -506,9 +492,9 @@ async def get_implementation_guides() -> Dict[str, Any]:
                 "Understanding AR vs VR",
                 "Choosing the right preview type",
                 "Device compatibility",
-                "Creating your first preview"
+                "Creating your first preview",
             ],
-            "estimated_time": "15 minutes"
+            "estimated_time": "15 minutes",
         },
         {
             "id": "best-practices",
@@ -517,9 +503,9 @@ async def get_implementation_guides() -> Dict[str, Any]:
                 "Optimizing 3D models",
                 "User experience guidelines",
                 "Performance optimization",
-                "Accessibility considerations"
+                "Accessibility considerations",
             ],
-            "estimated_time": "30 minutes"
+            "estimated_time": "30 minutes",
         },
         {
             "id": "analytics-guide",
@@ -528,60 +514,58 @@ async def get_implementation_guides() -> Dict[str, Any]:
                 "Key metrics to track",
                 "Interpreting user behavior",
                 "A/B testing in AR/VR",
-                "ROI measurement"
+                "ROI measurement",
             ],
-            "estimated_time": "20 minutes"
-        }
+            "estimated_time": "20 minutes",
+        },
     ]
-    
+
     return {
         "status": "success",
         "data": {
             "guides": guides,
-            "total": len(guides)
-        }
+            "total": len(guides),
+        },
     }
 
 
 @router.post("/test-device")
 @rate_limit(tier="standard")
 async def test_device_compatibility(
-    device_info: Dict[str, Any],
-    current_user: User = Depends(get_current_user)
-) -> Dict[str, Any]:
-    """
-    Test device AR/VR compatibility
-    
+    device_info: dict[str, Any],
+    current_user: User = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Test device AR/VR compatibility.
+
     Check if a device supports AR/VR features
     """
-    
     # Analyze device capabilities
     compatibility = {
         "ar_supported": False,
         "vr_supported": False,
         "supported_features": [],
         "recommended_preview_types": [],
-        "limitations": []
+        "limitations": [],
     }
-    
+
     # Check AR support
     if device_info.get("platform") in ["iOS", "Android"]:
         if device_info.get("ar_capable", False):
             compatibility["ar_supported"] = True
             compatibility["supported_features"].extend(["marker_tracking", "plane_detection"])
             compatibility["recommended_preview_types"].extend(["ar_marker", "ar_markerless"])
-    
+
     # Check VR support
     if device_info.get("webxr_supported", False):
         compatibility["vr_supported"] = True
         compatibility["supported_features"].append("web_vr")
         compatibility["recommended_preview_types"].append("vr_360")
-    
+
     # Add limitations
     if not compatibility["ar_supported"] and not compatibility["vr_supported"]:
         compatibility["limitations"].append("Device does not support AR/VR features")
-    
+
     return {
         "status": "success",
-        "data": compatibility
+        "data": compatibility,
     }

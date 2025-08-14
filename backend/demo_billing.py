@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Demo of Billing and Subscription System
+"""Demo of Billing and Subscription System.
 """
 
 print("\n💳 HODOS BILLING & SUBSCRIPTIONS")
@@ -22,8 +21,8 @@ plans = [
             "✓ 5 campaigns",
             "✓ Basic analytics",
             "✗ White-label",
-            "✗ API access"
-        ]
+            "✗ API access",
+        ],
     },
     {
         "name": "STARTER",
@@ -36,8 +35,8 @@ plans = [
             "✓ 2 platforms",
             "✓ 10 campaigns",
             "✓ 1 user",
-            "✓ Email support"
-        ]
+            "✓ Email support",
+        ],
     },
     {
         "name": "PROFESSIONAL",
@@ -51,8 +50,8 @@ plans = [
             "✓ Unlimited campaigns",
             "✓ 5 users",
             "✓ White-label ($299 add-on)",
-            "✓ Priority support"
-        ]
+            "✓ Priority support",
+        ],
     },
     {
         "name": "ENTERPRISE",
@@ -66,9 +65,9 @@ plans = [
             "✓ White-label included",
             "✓ API access",
             "✓ Dedicated support",
-            "✓ Custom integrations"
-        ]
-    }
+            "✓ Custom integrations",
+        ],
+    },
 ]
 
 for plan in plans:
@@ -79,7 +78,7 @@ for plan in plans:
     if "duration" in plan:
         print(f"   Duration: {plan['duration']}")
     print("\n   Features:")
-    for feature in plan['features']:
+    for feature in plan["features"]:
         print(f"   {feature}")
 
 print("\n\n💰 USAGE-BASED PRICING")
@@ -105,7 +104,7 @@ promos = [
     ("ANNUAL20", "20% off annual plans", "All plans"),
     ("TEAM25", "25% off for 5+ users", "Professional & Enterprise"),
     ("STUDENT", "50% student discount", "With valid .edu email"),
-    ("NONPROFIT", "30% nonprofit discount", "501(c)(3) organizations")
+    ("NONPROFIT", "30% nonprofit discount", "501(c)(3) organizations"),
 ]
 
 print("\nActive Promotions:")
@@ -191,7 +190,7 @@ endpoints = [
     ("POST", "/api/v1/billing/usage/record", "Record usage"),
     ("GET", "/api/v1/billing/usage/{workspace_id}", "Get usage summary"),
     ("POST", "/api/v1/billing/coupons/apply", "Apply coupon code"),
-    ("GET", "/api/v1/billing/invoices/{workspace_id}", "List invoices")
+    ("GET", "/api/v1/billing/invoices/{workspace_id}", "List invoices"),
 ]
 
 for method, path, desc in endpoints:
@@ -222,8 +221,8 @@ print("• Team collaboration included")
 print("• Free migration assistance")
 print("• 30-day money-back guarantee")
 
-print(f"\n📚 Full API Documentation: http://localhost:8001/docs")
-print(f"💳 Billing Portal: http://localhost:3002/billing")
-print(f"📞 Sales: sales@hodos.ai")
+print("\n📚 Full API Documentation: http://localhost:8001/docs")
+print("💳 Billing Portal: http://localhost:3002/billing")
+print("📞 Sales: sales@hodos.ai")
 
 print("\n✨ HODOS Marketing - Pricing That Scales With Your Success\n")

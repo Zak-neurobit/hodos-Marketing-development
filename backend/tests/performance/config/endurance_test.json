@@ -1,0 +1,43 @@
+{
+  "name": "Endurance Test - Long Running",
+  "description": "Test system stability over extended period with sustained load",
+  "test_file": "locustfile.py",
+  "users": 100,
+  "spawn_rate": 5,
+  "run_time": "2h",
+  "host": "http://localhost:8000",
+  "tags": ["endurance", "stability", "memory-leaks"],
+  "expected_metrics": {
+    "max_response_time_95p": 3000,
+    "max_failure_rate": 2.0,
+    "response_time_degradation": 5.0,
+    "memory_usage_growth": 10.0
+  },
+  "user_distribution": {
+    "FreeUser": 60,
+    "ProUser": 30,
+    "EnterpriseUser": 10
+  },
+  "endurance_specific": {
+    "check_memory_leaks": true,
+    "monitor_resource_usage": true,
+    "check_performance_degradation": true,
+    "log_rotation_test": true
+  },
+  "health_checks": {
+    "interval": "5m",
+    "endpoints": [
+      "/health",
+      "/api/v1/health/database",
+      "/api/v1/health/cache",
+      "/api/v1/health/ai-services"
+    ]
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true,
+    "resource_monitoring": true,
+    "trend_analysis": true
+  }
+}

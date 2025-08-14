@@ -1,0 +1,61 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "bun run build",
+  "installCommand": "bun install",
+  "functions": {
+    "src/app/api/[...path]/route.ts": {
+      "runtime": "edge",
+      "maxDuration": 30
+    },
+    "src/app/api/health/route.ts": {
+      "runtime": "edge",
+      "maxDuration": 10
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/:path*"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "X-XSS-Protection",
+          "value": "1; mode=block"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, must-revalidate"
+        }
+      ]
+    }
+  ],
+  "env": {
+    "NEXT_PUBLIC_API_URL": "@hodos-api-url",
+    "BACKEND_URL": "@hodos-backend-url",
+    "DATABASE_URL": "@hodos-database-url",
+    "REDIS_URL": "@hodos-redis-url"
+  },
+  "regions": ["iad1", "sfo1", "sin1"],
+  "crons": []
+}

@@ -1,14 +1,15 @@
-from typing import List, Optional
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
-from datetime import datetime, timedelta
-from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
-from pydantic import BaseModel
 
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from core.cache import cache_endpoint
 from core.database import get_db
-from core.cache import cache_endpoint, cache_query, CacheInvalidator
-from models import User, Campaign, Platform, WorkspaceMember
+from models import Campaign, Platform, User, WorkspaceMember
+
 from .auth import get_current_user
 
 router = APIRouter()
@@ -39,19 +40,19 @@ class DashboardStats(BaseModel):
     total_spend: float
     total_conversions: int
     average_roas: float
-    top_performing_campaigns: List[CampaignPerformance]
+    top_performing_campaigns: list[CampaignPerformance]
 
 
 async def check_workspace_access(
     workspace_id: UUID,
     user: User,
-    db: AsyncSession
+    db: AsyncSession,
 ) -> bool:
     result = await db.execute(
         select(WorkspaceMember).where(
             WorkspaceMember.workspace_id == workspace_id,
-            WorkspaceMember.user_id == user.id
-        )
+            WorkspaceMember.user_id == user.id,
+        ),
     )
     return result.scalar_one_or_none() is not None
 
@@ -63,7 +64,7 @@ def calculate_metrics(campaign: Campaign) -> PerformanceMetrics:
     # For demo, assume revenue is 3x spend for conversions
     revenue = campaign.conversions * 150  # Assume $150 per conversion
     roas = revenue / campaign.spend if campaign.spend > 0 else 0
-    
+
     return PerformanceMetrics(
         impressions=campaign.impressions,
         clicks=campaign.clicks,
@@ -72,7 +73,7 @@ def calculate_metrics(campaign: Campaign) -> PerformanceMetrics:
         ctr=round(ctr, 2),
         cpc=round(cpc, 2),
         cpa=round(cpa, 2),
-        roas=round(roas, 2)
+        roas=round(roas, 2),
     )
 
 
@@ -80,62 +81,62 @@ def calculate_metrics(campaign: Campaign) -> PerformanceMetrics:
 @cache_endpoint(ttl=300, vary_by=["user", "query"])  # Cache for 5 minutes
 async def get_dashboard_stats(
     workspace_id: UUID,
-    period: Optional[str] = "7d",  # 7d, 30d, 90d
+    period: str | None = "7d",  # 7d, 30d, 90d
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     # Check workspace access
     if not await check_workspace_access(workspace_id, current_user, db):
         raise HTTPException(status_code=403, detail="Access denied to workspace")
-    
+
     # Calculate date range
     days = {"7d": 7, "30d": 30, "90d": 90}.get(period, 7)
-    start_date = datetime.utcnow() - timedelta(days=days)
-    
+    start_date = datetime.now(UTC) - timedelta(days=days)
+
     # Get all campaigns
     result = await db.execute(
         select(Campaign).where(
             Campaign.workspace_id == workspace_id,
-            Campaign.created_at >= start_date
-        )
+            Campaign.created_at >= start_date,
+        ),
     )
     campaigns = result.scalars().all()
-    
+
     # Calculate stats
     total_campaigns = len(campaigns)
     active_campaigns = len([c for c in campaigns if c.status == "active"])
     total_spend = sum(c.spend for c in campaigns)
     total_conversions = sum(c.conversions for c in campaigns)
-    
+
     # Calculate average ROAS
     total_revenue = sum(c.conversions * 150 for c in campaigns)  # Assume $150 per conversion
     average_roas = total_revenue / total_spend if total_spend > 0 else 0
-    
+
     # Get top performing campaigns
     sorted_campaigns = sorted(
         campaigns,
         key=lambda c: c.conversions * 150 / c.spend if c.spend > 0 else 0,
-        reverse=True
+        reverse=True,
     )[:5]
-    
+
     top_performing = [
         CampaignPerformance(
             campaign_id=str(campaign.id),
             campaign_name=campaign.name,
             platform=campaign.platform,
             metrics=calculate_metrics(campaign),
-            period=period
+            period=period,
         )
         for campaign in sorted_campaigns
     ]
-    
+
     return DashboardStats(
         total_campaigns=total_campaigns,
         active_campaigns=active_campaigns,
         total_spend=round(total_spend, 2),
         total_conversions=total_conversions,
         average_roas=round(average_roas, 2),
-        top_performing_campaigns=top_performing
+        top_performing_campaigns=top_performing,
     )
 
 
@@ -143,26 +144,26 @@ async def get_dashboard_stats(
 @cache_endpoint(ttl=180, vary_by=["user", "query"])  # Cache for 3 minutes
 async def get_campaign_performance(
     campaign_id: UUID,
-    period: Optional[str] = "7d",
+    period: str | None = "7d",
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
-        select(Campaign).where(Campaign.id == campaign_id)
+        select(Campaign).where(Campaign.id == campaign_id),
     )
     campaign = result.scalar_one_or_none()
-    
+
     if not campaign:
         raise HTTPException(status_code=404, detail="Campaign not found")
-    
+
     # Check workspace access
     if not await check_workspace_access(campaign.workspace_id, current_user, db):
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     return CampaignPerformance(
         campaign_id=str(campaign.id),
         campaign_name=campaign.name,
         platform=campaign.platform,
         metrics=calculate_metrics(campaign),
-        period=period
+        period=period,
     )

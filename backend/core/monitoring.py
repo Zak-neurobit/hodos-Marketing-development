@@ -1,102 +1,98 @@
-"""
-Monitoring and Observability Setup
-Includes Sentry integration, structured logging, and metrics collection
+"""Monitoring and Observability Setup
+Includes Sentry integration, structured logging, and metrics collection.
 """
 
 import os
 import sys
 import time
-import json
-from typing import Dict, Any, Optional, Callable
-from datetime import datetime
-from functools import wraps
+from collections.abc import Callable
 from contextlib import contextmanager
+from datetime import UTC, datetime
+from functools import wraps
+from typing import Any
 
 import sentry_sdk
-from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
-from sentry_sdk.integrations.celery import CeleryIntegration
-from sentry_sdk.integrations.redis import RedisIntegration
-from sentry_sdk.integrations.logging import LoggingIntegration
-from prometheus_client import Counter, Histogram, Gauge, generate_latest
 from loguru import logger
+from prometheus_client import Counter, Gauge, Histogram, generate_latest
+from sentry_sdk.integrations.celery import CeleryIntegration
+from sentry_sdk.integrations.fastapi import FastApiIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.redis import RedisIntegration
+from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
 from backend.core.config import settings
 
-
 # Metrics
 api_requests_total = Counter(
-    'api_requests_total',
-    'Total API requests',
-    ['method', 'endpoint', 'status']
+    "api_requests_total",
+    "Total API requests",
+    ["method", "endpoint", "status"],
 )
 
 api_request_duration = Histogram(
-    'api_request_duration_seconds',
-    'API request duration',
-    ['method', 'endpoint']
+    "api_request_duration_seconds",
+    "API request duration",
+    ["method", "endpoint"],
 )
 
 active_campaigns = Gauge(
-    'active_campaigns_total',
-    'Total active campaigns',
-    ['platform']
+    "active_campaigns_total",
+    "Total active campaigns",
+    ["platform"],
 )
 
 ai_generation_duration = Histogram(
-    'ai_generation_duration_seconds',
-    'AI content generation duration',
-    ['content_type']
+    "ai_generation_duration_seconds",
+    "AI content generation duration",
+    ["content_type"],
 )
 
 websocket_connections = Gauge(
-    'websocket_connections_active',
-    'Active WebSocket connections'
+    "websocket_connections_active",
+    "Active WebSocket connections",
 )
 
 celery_task_duration = Histogram(
-    'celery_task_duration_seconds',
-    'Celery task execution duration',
-    ['task_name']
+    "celery_task_duration_seconds",
+    "Celery task execution duration",
+    ["task_name"],
 )
 
 email_sent_total = Counter(
-    'emails_sent_total',
-    'Total emails sent',
-    ['provider', 'type', 'status']
+    "emails_sent_total",
+    "Total emails sent",
+    ["provider", "type", "status"],
 )
 
 
 def init_monitoring():
-    """Initialize monitoring and logging systems"""
-    
+    """Initialize monitoring and logging systems."""
     # Configure structured logging
     configure_logging()
-    
+
     # Initialize Sentry if DSN is provided
     if settings.SENTRY_DSN:
         init_sentry()
-    
+
     logger.info("Monitoring initialized", extra={
         "sentry_enabled": bool(settings.SENTRY_DSN),
-        "environment": os.getenv("ENVIRONMENT", "development")
+        "environment": os.getenv("ENVIRONMENT", "development"),
     })
 
 
 def configure_logging():
-    """Configure structured logging with Loguru"""
-    
+    """Configure structured logging with Loguru."""
     # Remove default handler
     logger.remove()
-    
+
     # Console logging with structured format
     logger.add(
         sys.stdout,
         format="<green>{time:YYYY-MM-DD HH:mm:ss}</green> | <level>{level: <8}</level> | <cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> - <level>{message}</level> | {extra}",
         level="INFO",
-        serialize=False
+        serialize=False,
     )
-    
+
     # File logging with JSON format for parsing
     logger.add(
         "logs/hodos_{time:YYYY-MM-DD}.log",
@@ -105,9 +101,9 @@ def configure_logging():
         rotation="00:00",
         retention="30 days",
         compression="zip",
-        serialize=True
+        serialize=True,
     )
-    
+
     # Error log file
     logger.add(
         "logs/errors_{time:YYYY-MM-DD}.log",
@@ -116,20 +112,19 @@ def configure_logging():
         rotation="00:00",
         retention="90 days",
         compression="zip",
-        serialize=True
+        serialize=True,
     )
-    
+
     # Sentry logging integration
     if settings.SENTRY_DSN:
         logger.add(
             lambda msg: sentry_sdk.capture_message(msg, level="error"),
-            level="ERROR"
+            level="ERROR",
         )
 
 
 def init_sentry():
-    """Initialize Sentry error tracking"""
-    
+    """Initialize Sentry error tracking."""
     sentry_sdk.init(
         dsn=settings.SENTRY_DSN,
         environment=os.getenv("ENVIRONMENT", "development"),
@@ -142,101 +137,100 @@ def init_sentry():
             RedisIntegration(),
             LoggingIntegration(
                 level=None,  # Capture all levels
-                event_level=None  # Don't send logs as events
-            )
+                event_level=None,  # Don't send logs as events
+            ),
         ],
         before_send=before_send_filter,
         attach_stacktrace=True,
         send_default_pii=False,  # Don't send PII
-        release=f"hodos-marketing@{settings.VERSION}"
+        release=f"hodos-marketing@{settings.VERSION}",
     )
-    
+
     # Set user context if available
     sentry_sdk.set_context("app", {
         "name": "HODOS Marketing",
         "version": settings.VERSION,
-        "environment": os.getenv("ENVIRONMENT", "development")
+        "environment": os.getenv("ENVIRONMENT", "development"),
     })
 
 
-def before_send_filter(event: Dict[str, Any], hint: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    """Filter sensitive data before sending to Sentry"""
-    
+def before_send_filter(event: dict[str, Any], hint: dict[str, Any]) -> dict[str, Any] | None:
+    """Filter sensitive data before sending to Sentry."""
     # Don't send events in development unless explicitly enabled
     if os.getenv("ENVIRONMENT") == "development" and not os.getenv("SENTRY_DEV_ENABLED"):
         return None
-    
+
     # Remove sensitive data
     if "request" in event:
         headers = event["request"].get("headers", {})
         # Remove auth headers
         headers.pop("authorization", None)
         headers.pop("x-api-key", None)
-        
+
         # Remove sensitive query params
         if "query_string" in event["request"]:
             event["request"]["query_string"] = sanitize_query_string(
-                event["request"]["query_string"]
+                event["request"]["query_string"],
             )
-    
+
     # Remove sensitive extra data
     if "extra" in event:
         sensitive_keys = ["password", "token", "secret", "api_key", "credit_card"]
         for key in list(event["extra"].keys()):
             if any(sensitive in key.lower() for sensitive in sensitive_keys):
                 event["extra"][key] = "[REDACTED]"
-    
+
     return event
 
 
 def sanitize_query_string(query_string: str) -> str:
-    """Remove sensitive parameters from query string"""
+    """Remove sensitive parameters from query string."""
     sensitive_params = ["token", "api_key", "secret", "password"]
-    
+
     params = query_string.split("&")
     sanitized = []
-    
+
     for param in params:
         key = param.split("=")[0]
         if any(sensitive in key.lower() for sensitive in sensitive_params):
             sanitized.append(f"{key}=[REDACTED]")
         else:
             sanitized.append(param)
-    
+
     return "&".join(sanitized)
 
 
 # Decorators for monitoring
 
 def monitor_endpoint(method: str, endpoint: str):
-    """Decorator to monitor API endpoint performance"""
+    """Decorator to monitor API endpoint performance."""
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         async def wrapper(*args, **kwargs):
             start_time = time.time()
             status = "success"
-            
+
             try:
                 result = await func(*args, **kwargs)
                 return result
-            except Exception as e:
+            except Exception:
                 status = "error"
                 raise
             finally:
                 duration = time.time() - start_time
-                
+
                 # Update metrics
                 api_requests_total.labels(
                     method=method,
                     endpoint=endpoint,
-                    status=status
+                    status=status,
                 ).inc()
-                
+
                 api_request_duration.labels(
                     method=method,
-                    endpoint=endpoint
+                    endpoint=endpoint,
                 ).observe(duration)
-                
+
                 # Log request
                 logger.info(
                     f"API Request: {method} {endpoint}",
@@ -244,37 +238,37 @@ def monitor_endpoint(method: str, endpoint: str):
                         "method": method,
                         "endpoint": endpoint,
                         "duration": duration,
-                        "status": status
-                    }
+                        "status": status,
+                    },
                 )
-        
+
         return wrapper
     return decorator
 
 
 def monitor_task(task_name: str):
-    """Decorator to monitor Celery task performance"""
+    """Decorator to monitor Celery task performance."""
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         async def wrapper(*args, **kwargs):
             start_time = time.time()
-            
+
             with sentry_sdk.start_transaction(op="celery.task", name=task_name):
                 try:
                     result = await func(*args, **kwargs)
-                    
+
                     # Log success
                     logger.info(
                         f"Task completed: {task_name}",
                         extra={
                             "task": task_name,
                             "duration": time.time() - start_time,
-                            "status": "success"
-                        }
+                            "status": "success",
+                        },
                     )
-                    
+
                     return result
-                    
+
                 except Exception as e:
                     # Log error
                     logger.error(
@@ -283,45 +277,45 @@ def monitor_task(task_name: str):
                             "task": task_name,
                             "duration": time.time() - start_time,
                             "status": "error",
-                            "error": str(e)
-                        }
+                            "error": str(e),
+                        },
                     )
-                    
+
                     # Send to Sentry
                     sentry_sdk.capture_exception(e)
                     raise
-                    
+
                 finally:
                     # Update metrics
                     celery_task_duration.labels(
-                        task_name=task_name
+                        task_name=task_name,
                     ).observe(time.time() - start_time)
-        
+
         return wrapper
     return decorator
 
 
 @contextmanager
 def monitor_operation(operation: str, **extra):
-    """Context manager for monitoring operations"""
+    """Context manager for monitoring operations."""
     start_time = time.time()
-    
+
     # Start Sentry transaction
     with sentry_sdk.start_transaction(op=operation, name=operation):
         try:
             logger.info(f"Starting operation: {operation}", extra=extra)
             yield
-            
+
             # Log success
             logger.info(
                 f"Operation completed: {operation}",
                 extra={
                     **extra,
                     "duration": time.time() - start_time,
-                    "status": "success"
-                }
+                    "status": "success",
+                },
             )
-            
+
         except Exception as e:
             # Log error
             logger.error(
@@ -330,10 +324,10 @@ def monitor_operation(operation: str, **extra):
                     **extra,
                     "duration": time.time() - start_time,
                     "status": "error",
-                    "error": str(e)
-                }
+                    "error": str(e),
+                },
             )
-            
+
             # Send to Sentry
             sentry_sdk.capture_exception(e)
             raise
@@ -345,20 +339,20 @@ def log_campaign_event(
     event_type: str,
     campaign_id: str,
     workspace_id: str,
-    **extra
+    **extra,
 ):
-    """Log campaign-related events"""
+    """Log campaign-related events."""
     logger.info(
         f"Campaign event: {event_type}",
         extra={
             "event_type": event_type,
             "campaign_id": campaign_id,
             "workspace_id": workspace_id,
-            "timestamp": datetime.utcnow().isoformat(),
-            **extra
-        }
+            "timestamp": datetime.now(UTC).isoformat(),
+            **extra,
+        },
     )
-    
+
     # Send to Sentry as breadcrumb
     sentry_sdk.add_breadcrumb(
         category="campaign",
@@ -367,8 +361,8 @@ def log_campaign_event(
         data={
             "campaign_id": campaign_id,
             "workspace_id": workspace_id,
-            **extra
-        }
+            **extra,
+        },
     )
 
 
@@ -377,9 +371,9 @@ def log_ai_generation(
     duration: float,
     tokens_used: int,
     cost: float,
-    **extra
+    **extra,
 ):
-    """Log AI content generation events"""
+    """Log AI content generation events."""
     logger.info(
         f"AI generation completed: {content_type}",
         extra={
@@ -387,34 +381,34 @@ def log_ai_generation(
             "duration": duration,
             "tokens_used": tokens_used,
             "cost": cost,
-            **extra
-        }
+            **extra,
+        },
     )
-    
+
     # Update metrics
     ai_generation_duration.labels(
-        content_type=content_type
+        content_type=content_type,
     ).observe(duration)
 
 
 def log_security_event(
     event_type: str,
-    user_id: Optional[str] = None,
-    ip_address: Optional[str] = None,
-    **extra
+    user_id: str | None = None,
+    ip_address: str | None = None,
+    **extra,
 ):
-    """Log security-related events"""
+    """Log security-related events."""
     logger.warning(
         f"Security event: {event_type}",
         extra={
             "event_type": event_type,
             "user_id": user_id,
             "ip_address": ip_address,
-            "timestamp": datetime.utcnow().isoformat(),
-            **extra
-        }
+            "timestamp": datetime.now(UTC).isoformat(),
+            **extra,
+        },
     )
-    
+
     # Send to Sentry
     sentry_sdk.capture_message(
         f"Security event: {event_type}",
@@ -422,41 +416,40 @@ def log_security_event(
         extras={
             "user_id": user_id,
             "ip_address": ip_address,
-            **extra
-        }
+            **extra,
+        },
     )
 
 
-def get_system_metrics() -> Dict[str, Any]:
-    """Get current system metrics"""
+def get_system_metrics() -> dict[str, Any]:
+    """Get current system metrics."""
     import psutil
-    
+
     return {
         "cpu_percent": psutil.cpu_percent(interval=1),
         "memory_percent": psutil.virtual_memory().percent,
-        "disk_percent": psutil.disk_usage('/').percent,
+        "disk_percent": psutil.disk_usage("/").percent,
         "active_connections": websocket_connections._value.get(),
-        "timestamp": datetime.utcnow().isoformat()
+        "timestamp": datetime.now(UTC).isoformat(),
     }
 
 
 # Export Prometheus metrics endpoint
 async def metrics_endpoint():
-    """Endpoint to expose Prometheus metrics"""
+    """Endpoint to expose Prometheus metrics."""
     return generate_latest()
 
 
 # Health check with detailed status
-async def detailed_health_check() -> Dict[str, Any]:
-    """Detailed health check with component status"""
-    
+async def detailed_health_check() -> dict[str, Any]:
+    """Detailed health check with component status."""
     health_status = {
         "status": "healthy",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "version": settings.VERSION,
-        "components": {}
+        "components": {},
     }
-    
+
     # Check database
     try:
         from backend.core.database import engine
@@ -467,7 +460,7 @@ async def detailed_health_check() -> Dict[str, Any]:
         health_status["components"]["database"] = "unhealthy"
         health_status["status"] = "degraded"
         logger.error(f"Database health check failed: {e}")
-    
+
     # Check Redis
     try:
         import redis.asyncio as redis
@@ -479,7 +472,7 @@ async def detailed_health_check() -> Dict[str, Any]:
         health_status["components"]["redis"] = "unhealthy"
         health_status["status"] = "degraded"
         logger.error(f"Redis health check failed: {e}")
-    
+
     # Check Celery
     try:
         from backend.core.celery_app import celery_app
@@ -492,24 +485,24 @@ async def detailed_health_check() -> Dict[str, Any]:
     except Exception as e:
         health_status["components"]["celery"] = "unknown"
         logger.error(f"Celery health check failed: {e}")
-    
+
     # Add system metrics
     health_status["metrics"] = get_system_metrics()
-    
+
     return health_status
 
 
 # Export
 __all__ = [
-    'init_monitoring',
-    'monitor_endpoint',
-    'monitor_task',
-    'monitor_operation',
-    'log_campaign_event',
-    'log_ai_generation',
-    'log_security_event',
-    'get_system_metrics',
-    'metrics_endpoint',
-    'detailed_health_check',
-    'logger'
+    "detailed_health_check",
+    "get_system_metrics",
+    "init_monitoring",
+    "log_ai_generation",
+    "log_campaign_event",
+    "log_security_event",
+    "logger",
+    "metrics_endpoint",
+    "monitor_endpoint",
+    "monitor_operation",
+    "monitor_task",
 ]

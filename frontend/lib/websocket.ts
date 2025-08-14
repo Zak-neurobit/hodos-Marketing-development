@@ -4,6 +4,7 @@
  */
 
 import { EventEmitter } from 'events';
+import type { AgentCommandParams } from '@/types';
 
 export interface WebSocketConfig {
   url: string;
@@ -16,7 +17,14 @@ export interface WebSocketConfig {
 
 export interface WebSocketMessage {
   type: string;
-  [key: string]: any;
+  channel?: string;
+  entity_id?: string;
+  campaign_id?: string;
+  agent_id?: string;
+  command?: string;
+  params?: unknown;
+  metric_type?: string;
+  [key: string]: unknown;
 }
 
 export enum MessageType {
@@ -166,7 +174,7 @@ export class WebSocketClient extends EventEmitter {
   /**
    * Send command to AI agent
    */
-  sendAgentCommand(agentId: string, command: string, params?: any): void {
+  sendAgentCommand(agentId: string, command: string, params?: AgentCommandParams): void {
     this.send({
       type: 'agent_command',
       agent_id: agentId,

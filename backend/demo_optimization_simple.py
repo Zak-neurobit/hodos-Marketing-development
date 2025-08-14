@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Simple Demo of Campaign Optimization Engine (No Auth Required)
+"""Simple Demo of Campaign Optimization Engine (No Auth Required).
 """
 
 print("\n🚀 HODOS CAMPAIGN OPTIMIZATION ENGINE")
@@ -104,7 +103,7 @@ rules = [
     ("Pause Low ROAS", "ROAS < 1.5 and Spend > $100", "Pause campaign", 3),
     ("Scale High Performers", "ROAS > 4.0 and Spend > $50", "Increase budget by 50%", 7),
     ("Reduce Low CTR Budget", "CTR < 0.5% and Impressions > 10,000", "Reduce budget by 50%", 2),
-    ("Pause Zero Conversions", "Conversions = 0 and Spend > $200", "Pause campaign", 1)
+    ("Pause Zero Conversions", "Conversions = 0 and Spend > $200", "Pause campaign", 1),
 ]
 
 for name, condition, action, applications in rules:
@@ -116,12 +115,12 @@ for name, condition, action, applications in rules:
 print("\n\n🎯 Recent Rule Applications:")
 
 applications = [
-    ("2025-01-09 10:30:00", "Facebook - Winter Clearance", "Scale High Performers", 
+    ("2025-01-09 10:30:00", "Facebook - Winter Clearance", "Scale High Performers",
      "Increased budget from $100 to $150", "ROAS improved from 4.2x to 4.5x"),
     ("2025-01-09 09:15:00", "Google - Brand Terms", "Pause Low ROAS",
      "Campaign paused", "Saved $75/day in unprofitable spend"),
     ("2025-01-08 14:00:00", "TikTok - Product Launch", "Reduce Low CTR Budget",
-     "Reduced budget from $200 to $100", "CTR improved after creative refresh")
+     "Reduced budget from $200 to $100", "CTR improved after creative refresh"),
 ]
 
 for timestamp, campaign, rule, action, result in applications:
@@ -142,7 +141,7 @@ platforms = [
     ("Facebook", 3, 3000, 12000, 4.0, 300),
     ("Google", 2, 4000, 14000, 3.5, 280),
     ("TikTok", 2, 2000, 5000, 2.5, 150),
-    ("LinkedIn", 1, 1000, 2000, 2.0, 40)
+    ("LinkedIn", 1, 1000, 2000, 2.0, 40),
 ]
 
 total_spend = 0
@@ -170,7 +169,7 @@ recommendations = [
     ("Creative Syndication", "Port top Facebook creatives to TikTok",
      "Proven creatives may improve TikTok ROAS", "Potential +0.5x ROAS improvement"),
     ("Dayparting Alignment", "Sync ad schedules across all platforms",
-     "Users convert best 6-9 PM across all channels", "+8% conversion rate")
+     "Users convert best 6-9 PM across all channels", "+8% conversion rate"),
 ]
 
 for action, detail, reason, impact in recommendations:
@@ -189,7 +188,7 @@ endpoints = [
     ("POST", "/api/v1/optimization/ab-test/analyze", "Analyze test results"),
     ("POST", "/api/v1/optimization/rules/apply", "Apply optimization rules"),
     ("GET", "/api/v1/optimization/rules", "List available rules"),
-    ("GET", "/api/v1/optimization/strategies", "List optimization strategies")
+    ("GET", "/api/v1/optimization/strategies", "List optimization strategies"),
 ]
 
 for method, path, desc in endpoints:
@@ -220,8 +219,8 @@ print("• Reduce wasted ad spend by 40%")
 print("• Faster testing and learning cycles")
 print("• Consistent optimization across all platforms")
 
-print(f"\n📚 Full API Documentation: http://localhost:8001/docs")
-print(f"🤖 AI Monitoring Interface: http://localhost:7860")
-print(f"💻 Frontend Dashboard: http://localhost:3002")
+print("\n📚 Full API Documentation: http://localhost:8001/docs")
+print("🤖 AI Monitoring Interface: http://localhost:7860")
+print("💻 Frontend Dashboard: http://localhost:3002")
 
 print("\n✨ HODOS Marketing - Your AI-Powered Marketing Partner\n")

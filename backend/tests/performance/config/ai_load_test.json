@@ -1,0 +1,36 @@
+{
+  "name": "AI Services Load Test",
+  "description": "Heavy load testing of AI content generation and analysis endpoints",
+  "test_file": "locust_ai_load.py",
+  "users": 100,
+  "spawn_rate": 10,
+  "run_time": "20m",
+  "host": "http://localhost:8000",
+  "tags": ["ai", "content-generation", "heavy-compute"],
+  "expected_metrics": {
+    "max_response_time_95p": 15000,
+    "max_failure_rate": 2.0,
+    "min_requests_per_second": 50
+  },
+  "user_distribution": {
+    "AIStressTestUser": 30,
+    "AINormalUser": 50,
+    "AIBurstUser": 20
+  },
+  "ai_specific": {
+    "models_to_test": ["gpt-4", "claude-3", "gemini-pro"],
+    "content_types": ["email", "social_post", "blog", "ad_copy"],
+    "concurrent_generations": 50
+  },
+  "timeouts": {
+    "ai_generation": 60,
+    "ai_optimization": 45,
+    "batch_generation": 120
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true,
+    "ai_specific_metrics": true
+  }
+}

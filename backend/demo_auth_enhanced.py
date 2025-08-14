@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Demo of Enhanced Authentication Features
+"""Demo of Enhanced Authentication Features.
 """
 
 print("\n🔐 HODOS AUTHENTICATION ENHANCEMENTS")
@@ -37,7 +36,7 @@ providers = [
     ("Microsoft 365", "OAuth 2.0", "✅ Available"),
     ("SAML 2.0", "Enterprise", "🔜 Coming Soon"),
     ("Okta", "OAuth/SAML", "🔜 Coming Soon"),
-    ("Auth0", "Universal", "🔜 Coming Soon")
+    ("Auth0", "Universal", "🔜 Coming Soon"),
 ]
 
 for provider, protocol, status in providers:
@@ -61,7 +60,7 @@ roles = [
     ("ADMIN", "Workspace management", "All features, billing"),
     ("MANAGER", "Team & campaign control", "Invite users, manage content"),
     ("USER", "Standard access", "Create/edit own content"),
-    ("VIEWER", "Read-only access", "Analytics & reports only")
+    ("VIEWER", "Read-only access", "Analytics & reports only"),
 ]
 
 for role, access, description in roles:
@@ -93,7 +92,7 @@ scopes = [
     ("analytics:read", "Access analytics"),
     ("ai:generate", "Use AI features"),
     ("billing:manage", "Manage subscriptions"),
-    ("workspace:admin", "Full workspace control")
+    ("workspace:admin", "Full workspace control"),
 ]
 
 for scope, description in scopes:
@@ -107,7 +106,7 @@ sessions = [
     ("MacBook Pro", "Chrome 120", "San Francisco", "Active now"),
     ("iPhone 15", "HODOS App", "San Francisco", "2 hours ago"),
     ("Windows PC", "Edge 119", "New York", "Yesterday"),
-    ("API Key: Production", "Python SDK", "AWS us-east-1", "Continuous")
+    ("API Key: Production", "Python SDK", "AWS us-east-1", "Continuous"),
 ]
 
 print("\n  Device              Browser/App    Location        Last Active")
@@ -150,7 +149,7 @@ events = [
     ("Password changes", "Reset requests, successful changes"),
     ("Team changes", "Invites, role updates, removals"),
     ("API key usage", "Creation, usage, revocation"),
-    ("Permission changes", "Role updates, custom permissions")
+    ("Permission changes", "Role updates, custom permissions"),
 ]
 
 for event, details in events:
@@ -186,7 +185,7 @@ print("  • REST API")
 print("  • GraphQL (coming soon)")
 
 print("\n💻 Code Example - Python:")
-print('''
+print("""
 from hodos import HodosClient
 
 # API Key Authentication
@@ -205,7 +204,7 @@ client.teams.invite(
 # Check Permissions
 if client.auth.has_permission("campaigns:write"):
     campaign = client.campaigns.create(...)
-''')
+""")
 
 print("\n\n✅ COMPLIANCE & STANDARDS")
 print("=" * 50)
@@ -234,8 +233,8 @@ print("  • Custom SSO providers")
 print("  • Delegated authentication")
 print("  • Zero-trust architecture")
 
-print(f"\n📚 Full Documentation: http://localhost:8001/docs#/auth-enhanced")
-print(f"🔐 Security Portal: http://localhost:3002/security")
-print(f"📧 Security Team: security@hodos.ai")
+print("\n📚 Full Documentation: http://localhost:8001/docs#/auth-enhanced")
+print("🔐 Security Portal: http://localhost:3002/security")
+print("📧 Security Team: security@hodos.ai")
 
 print("\n✨ HODOS Marketing - Enterprise-Grade Security\n")

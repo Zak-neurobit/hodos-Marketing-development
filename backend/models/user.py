@@ -1,6 +1,7 @@
-from uuid import uuid4
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, Boolean, LargeBinary, JSON
+from uuid import uuid4
+
+from sqlalchemy import JSON, Boolean, Column, DateTime, LargeBinary, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -21,7 +22,7 @@ class User(Base):
     password_reset_expires = Column(DateTime)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # MFA fields
     mfa_enabled = Column(Boolean, default=False)
     phone_number = Column(String(20))
@@ -31,11 +32,11 @@ class User(Base):
     backup_codes = Column(JSON)  # Encrypted backup codes
     webauthn_credentials = Column(JSON)  # WebAuthn credential data
     last_mfa_verified = Column(DateTime)
-    
+
     # Relationships
     owned_workspaces = relationship("Workspace", back_populates="owner")
     workspace_memberships = relationship("WorkspaceMember", back_populates="user")
-    
+
     # Enhanced auth relationships
     two_factor_auth = relationship("TwoFactorAuth", back_populates="user", uselist=False)
     sso_connections = relationship("SSOConnection", back_populates="user")

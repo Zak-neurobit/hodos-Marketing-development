@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Demo of Analytics and Reporting Dashboard
+"""Demo of Analytics and Reporting Dashboard.
 """
 
 print("\n📊 HODOS ANALYTICS & REPORTING DASHBOARD")
@@ -31,7 +30,7 @@ platforms = [
     ("Facebook", "$6,000", "$30,000", "5.0x", "500", "45%"),
     ("Google", "$5,000", "$22,000", "4.4x", "440", "33%"),
     ("TikTok", "$3,000", "$10,500", "3.5x", "300", "16%"),
-    ("LinkedIn", "$1,750", "$5,000", "2.86x", "110", "6%")
+    ("LinkedIn", "$1,750", "$5,000", "2.86x", "110", "6%"),
 ]
 
 print("\nPlatform   Spend      Revenue     ROAS    Conversions  % of Budget")
@@ -50,7 +49,7 @@ reports = [
     ("ROI Analysis", "Profitability, break-even analysis, LTV projections"),
     ("Creative Performance", "Ad creative analysis, A/B test results"),
     ("Audience Insights", "Demographics, behaviors, conversion patterns"),
-    ("Conversion Funnel", "Drop-off analysis, optimization opportunities")
+    ("Conversion Funnel", "Drop-off analysis, optimization opportunities"),
 ]
 
 for report_type, description in reports:
@@ -83,7 +82,7 @@ alerts = [
     ("Budget Pace Warning", "When daily spend exceeds planned by 20%"),
     ("Campaign Health Alert", "When performance score drops below 50"),
     ("Opportunity Alert", "When a campaign shows 25%+ improvement potential"),
-    ("Anomaly Detection", "Unusual spikes or drops in key metrics")
+    ("Anomaly Detection", "Unusual spikes or drops in key metrics"),
 ]
 
 for alert_name, condition in alerts:
@@ -98,7 +97,7 @@ campaigns = [
     ("Brand Keywords - Google", 88, "Healthy", "Maintain current strategy"),
     ("Product Launch - TikTok", 75, "Healthy", "Optimize targeting"),
     ("B2B Leads - LinkedIn", 68, "Warning", "Review audience settings"),
-    ("Retargeting - Facebook", 45, "Critical", "Pause and restructure")
+    ("Retargeting - Facebook", 45, "Critical", "Pause and restructure"),
 ]
 
 print("\nCampaign                        Score  Status    Recommendation")
@@ -150,7 +149,7 @@ endpoints = [
     ("POST", "/api/v2/analytics/dashboards/create", "Create custom dashboard"),
     ("POST", "/api/v2/analytics/alerts/create", "Set up smart alerts"),
     ("GET", "/api/v2/analytics/performance/score", "Get campaign scores"),
-    ("GET", "/api/v2/analytics/export/csv", "Export data as CSV")
+    ("GET", "/api/v2/analytics/export/csv", "Export data as CSV"),
 ]
 
 for method, path, desc in endpoints:
@@ -169,8 +168,8 @@ print("• Share insights easily with stakeholders")
 print("• Track ROI across all marketing efforts")
 print("• Optimize based on real performance data")
 
-print(f"\n📚 Full API Documentation: http://localhost:8001/docs")
-print(f"🤖 AI Monitoring Interface: http://localhost:7860")
-print(f"💻 Frontend Dashboard: http://localhost:3002")
+print("\n📚 Full API Documentation: http://localhost:8001/docs")
+print("🤖 AI Monitoring Interface: http://localhost:7860")
+print("💻 Frontend Dashboard: http://localhost:3002")
 
 print("\n✨ HODOS Marketing - See Everything, Optimize Everything\n")

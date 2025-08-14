@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "sourceMap": false,
+    "outDir": "../playwright-dist",
+    "noEmit": false
+  },
+  "include": ["./**/*.ts"],
+  "exclude": []
+}

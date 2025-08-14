@@ -1,0 +1,25 @@
+{
+  "name": "Baseline Performance Test",
+  "description": "Standard load test to establish performance baseline",
+  "test_file": "locustfile.py",
+  "users": 50,
+  "spawn_rate": 5,
+  "run_time": "10m",
+  "host": "http://localhost:8000",
+  "tags": ["baseline", "standard"],
+  "expected_metrics": {
+    "max_response_time_95p": 2000,
+    "max_failure_rate": 1.0,
+    "min_requests_per_second": 100
+  },
+  "user_distribution": {
+    "FreeUser": 60,
+    "ProUser": 30, 
+    "EnterpriseUser": 10
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true
+  }
+}

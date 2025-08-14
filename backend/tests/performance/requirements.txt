@@ -1,0 +1,51 @@
+# Performance Testing Dependencies for HODOS Marketing API
+
+# Core load testing framework
+locust>=2.17.0
+
+# System monitoring and metrics
+psutil>=5.9.0
+
+# HTTP client for health checks and monitoring
+requests>=2.31.0
+
+# Data analysis and reporting
+pandas>=2.0.0
+numpy>=1.24.0
+
+# JSON and data handling
+ujson>=5.8.0
+
+# Plotting and visualization (optional)
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Development and testing utilities
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+
+# Configuration management
+pyyaml>=6.0.1
+
+# Async HTTP client (for WebSocket simulation)
+aiohttp>=3.8.0
+websockets>=11.0
+
+# Statistical analysis
+scipy>=1.10.0
+
+# Progress bars and CLI utilities
+tqdm>=4.65.0
+click>=8.1.0
+
+# Time series data handling
+arrow>=1.2.0
+
+# Memory profiling (optional for detailed analysis)
+memory-profiler>=0.61.0
+
+# System information
+distro>=1.8.0
+
+# Markdown reporting (optional)
+markdown>=3.5.0

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Simple Demo of Multi-Platform Ad Management (No Auth Required)
+"""Simple Demo of Multi-Platform Ad Management (No Auth Required).
 """
 
 print("\n🤖 HODOS MULTI-PLATFORM AD MANAGEMENT")
@@ -14,23 +13,23 @@ platforms = {
     "Facebook": {
         "features": ["Feed Ads", "Stories", "Reels", "Messenger"],
         "objectives": ["Conversions", "Traffic", "Awareness", "Lead Gen"],
-        "required_credentials": ["Access Token", "App ID", "App Secret"]
+        "required_credentials": ["Access Token", "App ID", "App Secret"],
     },
     "Google Ads": {
         "features": ["Search", "Display", "Shopping", "YouTube"],
         "objectives": ["Sales", "Leads", "Website Traffic", "Brand Awareness"],
-        "required_credentials": ["Developer Token", "Client ID", "Refresh Token"]
+        "required_credentials": ["Developer Token", "Client ID", "Refresh Token"],
     },
     "TikTok": {
         "features": ["In-Feed Ads", "TopView", "Brand Takeover"],
         "objectives": ["Conversions", "App Installs", "Video Views", "Traffic"],
-        "required_credentials": ["Access Token", "App ID", "Secret"]
+        "required_credentials": ["Access Token", "App ID", "Secret"],
     },
     "LinkedIn": {
         "features": ["Sponsored Content", "Message Ads", "Text Ads"],
         "objectives": ["Lead Gen", "Website Visits", "Brand Awareness"],
-        "required_credentials": ["Access Token", "Client ID", "Client Secret"]
-    }
+        "required_credentials": ["Access Token", "Client ID", "Client Secret"],
+    },
 }
 
 for platform, details in platforms.items():
@@ -64,7 +63,7 @@ print("\nCurrent Performance:")
 campaigns = [
     {"name": "Facebook Campaign", "spend": "$1,000", "revenue": "$5,000", "roas": "5.0x"},
     {"name": "Google Campaign", "spend": "$1,000", "revenue": "$3,000", "roas": "3.0x"},
-    {"name": "TikTok Campaign", "spend": "$1,000", "revenue": "$2,000", "roas": "2.0x"}
+    {"name": "TikTok Campaign", "spend": "$1,000", "revenue": "$2,000", "roas": "2.0x"},
 ]
 
 for camp in campaigns:
@@ -98,7 +97,7 @@ features = [
     "💳 Unified Billing Management",
     "📱 Mobile App for On-the-Go Management",
     "🔔 Real-Time Performance Alerts",
-    "📊 Custom Report Builder"
+    "📊 Custom Report Builder",
 ]
 
 for feature in features:
@@ -114,7 +113,7 @@ endpoints = [
     ("POST", "/campaigns/multi-platform", "Create on multiple platforms"),
     ("GET", "/campaigns/metrics", "Get performance data"),
     ("POST", "/campaigns/optimize", "AI budget optimization"),
-    ("POST", "/campaigns/bulk-action", "Bulk operations")
+    ("POST", "/campaigns/bulk-action", "Bulk operations"),
 ]
 
 for method, path, desc in endpoints:
@@ -137,8 +136,8 @@ print("2. Create your first multi-platform campaign")
 print("3. Let AI optimize your budgets")
 print("4. Watch your ROAS improve!")
 
-print(f"\n📚 Full API Documentation: http://localhost:8001/docs")
-print(f"🤖 AI Monitoring Interface: http://localhost:7860")
-print(f"💻 Frontend Dashboard: http://localhost:3002")
+print("\n📚 Full API Documentation: http://localhost:8001/docs")
+print("🤖 AI Monitoring Interface: http://localhost:7860")
+print("💻 Frontend Dashboard: http://localhost:3002")
 
 print("\n✨ HODOS Marketing - Your AI-Powered Marketing Partner\n")

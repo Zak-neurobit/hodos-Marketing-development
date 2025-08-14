@@ -1,0 +1,103 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+*.cover
+*.log
+.git
+.gitignore
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+tests/
+test/
+pytest.ini
+.pytest_cache/
+coverage.xml
+*.cover
+.hypothesis/
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
+
+# Temporary files
+*.tmp
+*.temp
+*.bak
+logs/
+temp/
+tmp/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Jupyter Notebooks
+*.ipynb
+.ipynb_checkpoints/
+
+# Package managers
+poetry.lock
+Pipfile.lock
+
+# OS files
+Thumbs.db
+desktop.ini
+
+# Development
+.editorconfig
+.pre-commit-config.yaml
+.flake8
+.pylintrc
+pyproject.toml
+setup.cfg
+tox.ini
+
+# Migrations (if you want to rebuild them)
+# migrations/
+
+# Static files (if generated during build)
+staticfiles/
+media/

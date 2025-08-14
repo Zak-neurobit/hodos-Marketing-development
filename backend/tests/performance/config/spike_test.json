@@ -1,0 +1,59 @@
+{
+  "name": "Spike Test - Traffic Surge",
+  "description": "Test system behavior under sudden traffic spikes",
+  "test_file": "locust_spike_test.py",
+  "users": 1000,
+  "spawn_rate": 50,
+  "run_time": "15m",
+  "host": "http://localhost:8000",
+  "tags": ["spike", "surge", "resilience"],
+  "expected_metrics": {
+    "max_response_time_95p": 10000,
+    "max_failure_rate": 8.0,
+    "recovery_time_seconds": 300
+  },
+  "user_distribution": {
+    "SuddenSpikeUser": 30,
+    "CampaignSpikeUser": 25,
+    "AnalyticsSpikeUser": 20,
+    "AISpikeUser": 15,
+    "DatabaseSpikeUser": 10
+  },
+  "spike_pattern": {
+    "type": "sudden",
+    "peak_duration": "2m",
+    "ramp_up_time": "30s",
+    "ramp_down_time": "5m"
+  },
+  "scenarios": [
+    {
+      "name": "Login Storm",
+      "description": "Sudden surge in authentication requests",
+      "duration": "3m",
+      "intensity": "extreme"
+    },
+    {
+      "name": "Campaign Creation Burst", 
+      "description": "Burst of campaign creation requests",
+      "duration": "2m",
+      "intensity": "high"
+    },
+    {
+      "name": "Dashboard Refresh Storm",
+      "description": "Mass dashboard refresh requests",
+      "duration": "4m", 
+      "intensity": "high"
+    }
+  ],
+  "monitoring": {
+    "track_response_degradation": true,
+    "monitor_error_cascade": true,
+    "check_system_recovery": true
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true,
+    "spike_analysis": true
+  }
+}

@@ -1,18 +1,68 @@
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.openapi.docs import get_swagger_ui_html, get_redoc_html
+from fastapi.openapi.docs import get_redoc_html
 from fastapi.responses import HTMLResponse
 from loguru import logger
 
-from api import auth, campaigns, workspaces, ai_content, analytics, ai_agents, ai_content_v2, platforms, optimization, analytics_v2, white_label, billing, auth_enhanced, ai_advanced, integrations, security, seo, business_profile, email_marketing, platforms_extended, messaging, landing_pages, influencer_marketing, conversion_tracking, marketing_automation, competitor_analysis, customer_data_platform, audio_advertising, documentation, mfa, attribution, retargeting, cache_monitoring, realtime_dashboard, webhooks, usage_analytics, audit, gdpr, content_moderation, reporting, fraud_detection, ml_monitoring, localization, marketplace, usage_billing, transparency, voice_commands, ar_vr_preview
-from api.v1 import websocket, monitoring, tiktok_ads, linkedin_ads
-from api.v1.endpoints import gohighlevel
+from api import (
+    ai_advanced,
+    ai_agents,
+    ai_content,
+    ai_content_v2,
+    analytics,
+    analytics_v2,
+    ar_vr_preview,
+    attribution,
+    audio_advertising,
+    audit,
+    auth,
+    auth_enhanced,
+    billing,
+    business_profile,
+    cache_monitoring,
+    campaigns,
+    competitor_analysis,
+    content_moderation,
+    conversion_tracking,
+    customer_data_platform,
+    documentation,
+    email_marketing,
+    fraud_detection,
+    gdpr,
+    influencer_marketing,
+    integrations,
+    landing_pages,
+    localization,
+    marketing_automation,
+    marketplace,
+    messaging,
+    mfa,
+    ml_monitoring,
+    optimization,
+    platforms,
+    platforms_extended,
+    realtime_dashboard,
+    reporting,
+    retargeting,
+    security,
+    seo,
+    transparency,
+    usage_analytics,
+    usage_billing,
+    voice_commands,
+    webhooks,
+    white_label,
+    workspaces,
+)
+from api.v1 import linkedin_ads, monitoring, tiktok_ads, websocket
+from api.v1.endpoints import ghl
 from core.config import settings
 from core.database import init_db
-from core.websocket import manager
 from core.monitoring import init_monitoring
 from core.openapi import OpenAPIConfig
+from core.websocket import manager
 
 
 @asynccontextmanager
@@ -56,7 +106,7 @@ app = FastAPI(
     lifespan=lifespan,
     docs_url=None,  # Disable default docs to use custom
     redoc_url=None,  # Disable default redoc to use custom
-    openapi_url=None  # Disable default openapi to use custom
+    openapi_url=None,  # Disable default openapi to use custom
 )
 
 app.add_middleware(
@@ -67,48 +117,57 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Security headers middleware - must be added after CORS
+from core.security import SecurityHeaders
+
+app.add_middleware(SecurityHeaders)
+
 # Audit middleware - must be added after CORS
 from core.audit_middleware import AuditMiddleware
+
 app.add_middleware(AuditMiddleware)
 
 # Localization middleware
 from core.localization_middleware import LocalizationMiddleware
+
 app.add_middleware(LocalizationMiddleware)
 
 # Rate limiting middleware
 from core.rate_limiter import rate_limit_middleware
+
 app.middleware("http")(rate_limit_middleware)
 
 # Request tracking middleware
 @app.middleware("http")
 async def track_requests(request, call_next):
     import time
-    from core.monitoring import api_requests_total, api_request_duration
-    from services.usage_analytics_service import usage_analytics_service, UsageMetric
-    
+
+    from core.monitoring import api_request_duration, api_requests_total
+    from services.usage_analytics_service import UsageMetric, usage_analytics_service
+
     start_time = time.time()
-    
+
     # Process request
     response = await call_next(request)
-    
+
     # Track metrics
     duration = time.time() - start_time
-    
+
     # Update Prometheus metrics
     api_requests_total.labels(
         method=request.method,
         endpoint=request.url.path,
-        status="success" if response.status_code < 400 else "error"
+        status="success" if response.status_code < 400 else "error",
     ).inc()
-    
+
     api_request_duration.labels(
         method=request.method,
-        endpoint=request.url.path
+        endpoint=request.url.path,
     ).observe(duration)
-    
+
     # Add response headers
     response.headers["X-Process-Time"] = str(duration)
-    
+
     # Track usage analytics
     if response.status_code < 400 and hasattr(request.state, "workspace_id"):
         await usage_analytics_service.track_usage(
@@ -118,10 +177,10 @@ async def track_requests(request, call_next):
             metadata={
                 "endpoint": request.url.path,
                 "method": request.method,
-                "duration": duration
-            }
+                "duration": duration,
+            },
         )
-    
+
     return response
 
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
@@ -165,15 +224,17 @@ app.include_router(tiktok_ads.router, prefix="/api/v1/tiktok", tags=["tiktok-ads
 # LinkedIn Ads endpoints
 app.include_router(linkedin_ads.router, prefix="/api/v1/linkedin", tags=["linkedin-ads"])
 
-# GoHighLevel CRM endpoints
-app.include_router(gohighlevel.router, prefix="/api/v1/ghl", tags=["gohighlevel"])
+# GoHighLevel CRM endpoints (consolidated SMS + Email + CRM)
+app.include_router(ghl.router, prefix="/api/v1/ghl", tags=["gohighlevel"])
 
 # YouTube Ads endpoints
 from api.v1.endpoints import youtube_ads
+
 app.include_router(youtube_ads.router, prefix="/api/v1/youtube", tags=["youtube-ads"])
 
 # ML endpoints
 from api import ml_endpoints
+
 app.include_router(ml_endpoints.router, prefix="/api/v1/ml", tags=["ml-predictions"])
 
 # Documentation endpoints
@@ -196,6 +257,7 @@ app.include_router(realtime_dashboard.router, tags=["realtime"])
 
 # Real-time analytics WebSocket
 from api.v1 import realtime_analytics
+
 app.include_router(realtime_analytics.router, prefix="/api/v1", tags=["realtime-ws"])
 
 # Webhook endpoints
@@ -246,7 +308,7 @@ async def root():
     return {
         "message": "Welcome to HODOS Marketing API",
         "docs": "/docs",
-        "health": "/health"
+        "health": "/health",
     }
 
 
@@ -255,7 +317,7 @@ async def health_check():
     return {
         "status": "healthy",
         "service": "hodos-marketing-api",
-        "version": "1.0.0"
+        "version": "1.0.0",
     }
 
 
@@ -272,7 +334,7 @@ app.openapi = custom_openapi
 async def custom_swagger_ui_html():
     return OpenAPIConfig.get_custom_swagger_ui_html(
         openapi_url="/api/docs/openapi.json",
-        title="HODOS Marketing API - Swagger UI"
+        title="HODOS Marketing API - Swagger UI",
     )
 
 
@@ -280,5 +342,5 @@ async def custom_swagger_ui_html():
 async def redoc_html():
     return get_redoc_html(
         openapi_url="/api/docs/openapi.json",
-        title="HODOS Marketing API - ReDoc"
+        title="HODOS Marketing API - ReDoc",
     )

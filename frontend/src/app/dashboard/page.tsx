@@ -6,8 +6,7 @@ import Link from 'next/link'
 import { 
   Zap, 
   BarChart3, 
-  Globe, 
-  Users, 
+ 
   TrendingUp, 
   DollarSign,
   Eye,
@@ -18,6 +17,7 @@ import {
   LogOut,
   ChevronRight
 } from 'lucide-react'
+import type { User } from '@/types'
 
 interface Campaign {
   id: string
@@ -33,7 +33,7 @@ interface Campaign {
 
 export default function DashboardPage() {
   const router = useRouter()
-  const [user, setUser] = useState<any>(null)
+  const [user, setUser] = useState<User | null>(null)
   const [campaigns, setCampaigns] = useState<Campaign[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -45,11 +45,20 @@ export default function DashboardPage() {
       return
     }
 
-    // Fetch user data
-    fetchUserData()
-    // Generate mock campaigns for demo
-    generateMockCampaigns()
-  }, [])
+    // Load data
+    const loadDashboardData = async () => {
+      try {
+        // Fetch user data
+        await fetchUserData()
+        // Generate mock campaigns for demo
+        generateMockCampaigns()
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    loadDashboardData()
+  }, [router])
 
   const fetchUserData = async () => {
     try {
@@ -118,7 +127,6 @@ export default function DashboardPage() {
       }
     ]
     setCampaigns(mockCampaigns)
-    setLoading(false)
   }
 
   const handleLogout = () => {
@@ -154,7 +162,7 @@ export default function DashboardPage() {
     }
   ]
 
-  const platformIcons: { [key: string]: any } = {
+  const platformIcons: Record<string, string> = {
     'Facebook': '📘',
     'Google': '🔍',
     'LinkedIn': '💼',
@@ -195,12 +203,16 @@ export default function DashboardPage() {
             </div>
             
             <div className="flex items-center space-x-4">
-              <button className="text-gray-600 hover:text-gray-900">
+              <button 
+                className="text-gray-600 hover:text-gray-900"
+                aria-label="Settings"
+              >
                 <Settings className="w-5 h-5" />
               </button>
               <button 
                 onClick={handleLogout}
                 className="text-gray-600 hover:text-gray-900"
+                aria-label="Logout"
               >
                 <LogOut className="w-5 h-5" />
               </button>
@@ -227,7 +239,7 @@ export default function DashboardPage() {
             Welcome back, {user?.name?.split(' ')[0] || 'User'}!
           </h1>
           <p className="text-gray-600 mt-1">
-            Here's what's happening with your campaigns today.
+            Here&apos;s what&apos;s happening with your campaigns today.
           </p>
         </div>
 

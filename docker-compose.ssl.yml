@@ -1,0 +1,29 @@
+# Docker Compose Override for SSL Configuration
+# Use with: docker-compose -f docker-compose.production.yml -f docker-compose.ssl.yml up -d
+
+services:
+  nginx:
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - frontend-static:/usr/share/nginx/html/static:ro
+      - backend-static:/usr/share/nginx/html/api/static:ro
+      - certbot-data:/var/www/certbot:ro
+    ports:
+      - "80:80"
+      - "443:443"
+
+  # Optional: Certbot for Let's Encrypt renewal
+  certbot:
+    image: certbot/certbot
+    container_name: hodos-certbot
+    volumes:
+      - ./nginx/ssl:/etc/letsencrypt
+      - certbot-data:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
+    restart: unless-stopped
+
+volumes:
+  certbot-data:
+    driver: local

@@ -1,9 +1,10 @@
-from uuid import uuid4
+import enum
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Enum
+from uuid import uuid4
+
+from sqlalchemy import JSON, Column, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-import enum
 
 from core.database import Base
 
@@ -22,14 +23,14 @@ class Workspace(Base):
     name = Column(String(255), nullable=False)
     slug = Column(String(255), unique=True, nullable=False)
     owner_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
-    
+
     # Billing
     stripe_customer_id = Column(String(255), unique=True, index=True)
-    
+
     settings = Column(JSON, default={})
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     owner = relationship("User", back_populates="owned_workspaces")
     members = relationship("WorkspaceMember", back_populates="workspace")
@@ -41,12 +42,12 @@ class Workspace(Base):
     automated_creatives = relationship("AutomatedCreative", back_populates="workspace")
     ai_insights = relationship("AIInsight", back_populates="workspace")
     creative_templates = relationship("CreativeTemplate", back_populates="workspace")
-    
+
     # New relationships
     subscription = relationship("Subscription", back_populates="workspace", uselist=False)
     payment_methods = relationship("PaymentMethod", back_populates="workspace")
     integrations = relationship("PlatformIntegration", back_populates="workspace")
-    
+
     # GoHighLevel relationships
     ghl_campaigns = relationship("GHLCampaign", back_populates="workspace")
     ghl_messages = relationship("GHLMessage", back_populates="workspace")
@@ -63,7 +64,7 @@ class WorkspaceMember(Base):
     user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     role = Column(Enum(WorkspaceRole), nullable=False, default=WorkspaceRole.MEMBER)
     joined_at = Column(DateTime, default=datetime.utcnow)
-    
+
     # Relationships
     workspace = relationship("Workspace", back_populates="members")
     user = relationship("User", back_populates="workspace_memberships")

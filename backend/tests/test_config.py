@@ -1,44 +1,41 @@
-"""
-Test Configuration and Fixtures
-Shared test configuration for all test modules
+"""Test Configuration and Fixtures
+Shared test configuration for all test modules.
 """
 
-import os
 import asyncio
-from typing import AsyncGenerator, Generator
+from collections.abc import AsyncGenerator, Generator
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
-from fastapi.testclient import TestClient
 
-from main import app
-from core.database import Base, get_db
 from core.config import settings
+from core.database import Base, get_db
+from core.security import create_access_token, get_password_hash
+from main import app
 from models.user import User
 from models.workspace import Workspace
-from core.security import get_password_hash, create_access_token
-
 
 # Test database URL
 TEST_DATABASE_URL = settings.DATABASE_URL.replace(
-    "hodos_marketing", "hodos_marketing_test"
+    "hodos_marketing", "hodos_marketing_test",
 )
 
 # Create test engine
 test_engine = create_async_engine(
     TEST_DATABASE_URL,
     poolclass=NullPool,
-    echo=False
+    echo=False,
 )
 
 # Create test session
 TestSessionLocal = sessionmaker(
     test_engine,
     class_=AsyncSession,
-    expire_on_commit=False
+    expire_on_commit=False,
 )
 
 
@@ -55,11 +52,11 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
     """Create a test database session."""
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    
+
     async with TestSessionLocal() as session:
         yield session
         await session.rollback()
-    
+
     async with test_engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
 
@@ -67,15 +64,15 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
 @pytest_asyncio.fixture(scope="function")
 async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     """Create a test client with database override."""
-    
+
     async def override_get_db():
         yield db_session
-    
+
     app.dependency_overrides[get_db] = override_get_db
-    
+
     async with AsyncClient(app=app, base_url="http://test") as test_client:
         yield test_client
-    
+
     app.dependency_overrides.clear()
 
 
@@ -88,7 +85,7 @@ async def test_user(db_session: AsyncSession) -> User:
         full_name="Test User",
         hashed_password=get_password_hash("testpassword123"),
         is_active=True,
-        is_verified=True
+        is_verified=True,
     )
     db_session.add(user)
     await db_session.commit()
@@ -104,17 +101,17 @@ async def test_workspace(db_session: AsyncSession, test_user: User) -> Workspace
         owner_id=test_user.id,
         settings={
             "industry": "technology",
-            "target_audience": "B2B SaaS companies"
-        }
+            "target_audience": "B2B SaaS companies",
+        },
     )
     db_session.add(workspace)
     await db_session.commit()
     await db_session.refresh(workspace)
-    
+
     # Set as active workspace
     test_user.active_workspace_id = workspace.id
     await db_session.commit()
-    
+
     return workspace
 
 
@@ -122,7 +119,7 @@ async def test_workspace(db_session: AsyncSession, test_user: User) -> Workspace
 async def auth_headers(test_user: User) -> dict:
     """Generate authentication headers for test user."""
     access_token = create_access_token(
-        data={"sub": test_user.email, "user_id": str(test_user.id)}
+        data={"sub": test_user.email, "user_id": str(test_user.id)},
     )
     return {"Authorization": f"Bearer {access_token}"}
 
@@ -130,7 +127,7 @@ async def auth_headers(test_user: User) -> dict:
 @pytest_asyncio.fixture
 async def authenticated_client(
     client: AsyncClient,
-    auth_headers: dict
+    auth_headers: dict,
 ) -> AsyncClient:
     """Create an authenticated test client."""
     client.headers.update(auth_headers)
@@ -151,8 +148,8 @@ def sample_campaign_data():
         "target_audience": {
             "age_range": "25-54",
             "interests": ["technology", "business"],
-            "locations": ["United States"]
-        }
+            "locations": ["United States"],
+        },
     }
 
 
@@ -171,12 +168,12 @@ def sample_youtube_campaign_data():
         "targeting": {
             "demographics": {
                 "age_ranges": ["25-34", "35-44"],
-                "genders": ["male", "female"]
+                "genders": ["male", "female"],
             },
             "interests": {
-                "affinity_audiences": ["technology_enthusiasts"]
-            }
-        }
+                "affinity_audiences": ["technology_enthusiasts"],
+            },
+        },
     }
 
 
@@ -189,9 +186,9 @@ def sample_ghl_campaign_data():
         "tags": ["test", "email"],
         "segment_filters": {
             "from_email": "test@hodos.marketing",
-            "reply_to": "replies@hodos.marketing"
+            "reply_to": "replies@hodos.marketing",
         },
-        "schedule_time": "2025-01-20T10:00:00Z"
+        "schedule_time": "2025-01-20T10:00:00Z",
     }
 
 
@@ -201,9 +198,9 @@ def mock_openai_response():
     return {
         "choices": [{
             "message": {
-                "content": '{"headlines": ["Test Headline 1", "Test Headline 2"], "descriptions": ["Test description for the campaign"], "ctas": ["Learn More", "Get Started"]}'
-            }
-        }]
+                "content": '{"headlines": ["Test Headline 1", "Test Headline 2"], "descriptions": ["Test description for the campaign"], "ctas": ["Learn More", "Get Started"]}',
+            },
+        }],
     }
 
 
@@ -216,9 +213,9 @@ def mock_google_ads_response():
             "campaign": {
                 "id": "9876543210",
                 "name": "Test YouTube Campaign",
-                "status": "ENABLED"
-            }
-        }]
+                "status": "ENABLED",
+            },
+        }],
     }
 
 
@@ -226,18 +223,18 @@ def mock_google_ads_response():
 async def create_test_campaign(
     db_session: AsyncSession,
     workspace: Workspace,
-    **kwargs
-) -> "Campaign":
+    **kwargs,
+):
     """Create a test campaign."""
     from models.campaign import Campaign, CampaignStatus, CampaignType
-    
+
     campaign = Campaign(
         workspace_id=workspace.id,
         name=kwargs.get("name", "Test Campaign"),
         type=kwargs.get("type", CampaignType.MULTI_CHANNEL),
         status=kwargs.get("status", CampaignStatus.DRAFT),
         budget=kwargs.get("budget", 1000.0),
-        settings=kwargs.get("settings", {})
+        settings=kwargs.get("settings", {}),
     )
     db_session.add(campaign)
     await db_session.commit()
@@ -249,18 +246,18 @@ async def create_test_integration(
     db_session: AsyncSession,
     workspace: Workspace,
     integration_type: str,
-    **kwargs
-) -> "Integration":
+    **kwargs,
+):
     """Create a test integration."""
     from models.integrations import Integration, IntegrationStatus
-    
+
     integration = Integration(
         workspace_id=workspace.id,
         type=integration_type,
         name=kwargs.get("name", f"Test {integration_type} Integration"),
         status=kwargs.get("status", IntegrationStatus.ACTIVE),
         config=kwargs.get("config", {}),
-        credentials=kwargs.get("credentials", {})
+        credentials=kwargs.get("credentials", {}),
     )
     db_session.add(integration)
     await db_session.commit()
@@ -271,33 +268,33 @@ async def create_test_integration(
 # Mock external services
 class MockExternalServices:
     """Mock external API calls for testing."""
-    
+
     @staticmethod
     async def mock_openai_call(*args, **kwargs):
         """Mock OpenAI API call."""
         return {
             "choices": [{
                 "message": {
-                    "content": '{"content": "Generated test content"}'
-                }
-            }]
+                    "content": '{"content": "Generated test content"}',
+                },
+            }],
         }
-    
+
     @staticmethod
     async def mock_stripe_call(*args, **kwargs):
         """Mock Stripe API call."""
         return {
             "id": "sub_test_123",
             "status": "active",
-            "current_period_end": 1234567890
+            "current_period_end": 1234567890,
         }
-    
+
     @staticmethod
     async def mock_google_ads_call(*args, **kwargs):
         """Mock Google Ads API call."""
         return {
             "campaign_id": "test_campaign_123",
-            "status": "created"
+            "status": "created",
         }
 
 
@@ -305,14 +302,14 @@ class MockExternalServices:
 def pytest_configure(config):
     """Configure pytest with custom markers."""
     config.addinivalue_line(
-        "markers", "unit: mark test as a unit test"
+        "markers", "unit: mark test as a unit test",
     )
     config.addinivalue_line(
-        "markers", "integration: mark test as an integration test"
+        "markers", "integration: mark test as an integration test",
     )
     config.addinivalue_line(
-        "markers", "e2e: mark test as an end-to-end test"
+        "markers", "e2e: mark test as an end-to-end test",
     )
     config.addinivalue_line(
-        "markers", "slow: mark test as slow running"
+        "markers", "slow: mark test as slow running",
     )

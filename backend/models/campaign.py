@@ -1,9 +1,10 @@
-from uuid import uuid4
+import enum
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Enum, Float, Integer
+from uuid import uuid4
+
+from sqlalchemy import JSON, Column, DateTime, Enum, Float, ForeignKey, Integer, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-import enum
 
 from core.database import Base
 
@@ -39,28 +40,28 @@ class Campaign(Base):
     platform_campaign_id = Column(String(255))
     status = Column(Enum(CampaignStatus), default=CampaignStatus.DRAFT)
     ad_account_id = Column(UUID(as_uuid=True), ForeignKey("ad_accounts.id"))
-    
+
     # Budget
     daily_budget = Column(Float)
     lifetime_budget = Column(Float)
-    
+
     # Performance Metrics
     impressions = Column(Integer, default=0)
     clicks = Column(Integer, default=0)
     conversions = Column(Integer, default=0)
     spend = Column(Float, default=0.0)
-    
+
     # Configuration
     config = Column(JSON, nullable=False)
     targeting = Column(JSON, default={})
-    
+
     # Optimization Settings
     auto_optimize = Column(JSON, default={"enabled": False})
     optimization_rules = Column(JSON, default=[])
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     workspace = relationship("Workspace", back_populates="campaigns")
     ad_account = relationship("AdAccount", back_populates="campaigns")
@@ -70,7 +71,7 @@ class Campaign(Base):
     automated_creatives = relationship("AutomatedCreative", back_populates="campaign")
     ai_insights = relationship("AIInsight", back_populates="campaign")
     anomalies = relationship("PerformanceAnomaly", back_populates="campaign")
-    
+
     # Extended platform relationships
     bing_campaign = relationship("BingCampaign", back_populates="campaign", uselist=False)
     reddit_campaign = relationship("RedditCampaign", back_populates="campaign", uselist=False)
@@ -87,14 +88,14 @@ class AdSet(Base):
     name = Column(String(255), nullable=False)
     platform_adset_id = Column(String(255))
     status = Column(Enum(CampaignStatus), default=CampaignStatus.DRAFT)
-    
+
     daily_budget = Column(Float)
     targeting = Column(JSON, default={})
     schedule = Column(JSON, default={})
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     campaign = relationship("Campaign", back_populates="ad_sets")
     ads = relationship("Ad", back_populates="ad_set")
@@ -108,21 +109,21 @@ class Ad(Base):
     name = Column(String(255), nullable=False)
     platform_ad_id = Column(String(255))
     status = Column(Enum(CampaignStatus), default=CampaignStatus.DRAFT)
-    
+
     # Creative
     headline = Column(String(500))
     body = Column(String(2000))
     call_to_action = Column(String(100))
     media_urls = Column(JSON, default=[])
-    
+
     # Performance
     impressions = Column(Integer, default=0)
     clicks = Column(Integer, default=0)
     conversions = Column(Integer, default=0)
     spend = Column(Float, default=0.0)
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     ad_set = relationship("AdSet", back_populates="ads")

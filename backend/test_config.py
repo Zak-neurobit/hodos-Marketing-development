@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Test configuration loading
+"""Test configuration loading.
 """
 
 from core.config import settings

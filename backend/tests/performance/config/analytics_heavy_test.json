@@ -1,0 +1,41 @@
+{
+  "name": "Analytics Heavy Load Test",
+  "description": "Test analytics system under heavy query and reporting load",
+  "test_file": "locust_analytics_load.py",
+  "users": 200,
+  "spawn_rate": 15,
+  "run_time": "25m",
+  "host": "http://localhost:8000",
+  "tags": ["analytics", "database-intensive", "reporting"],
+  "expected_metrics": {
+    "max_response_time_95p": 8000,
+    "max_failure_rate": 3.0,
+    "min_requests_per_second": 75
+  },
+  "user_distribution": {
+    "AnalyticsHeavyUser": 40,
+    "AnalyticsNormalUser": 60
+  },
+  "analytics_specific": {
+    "query_complexity": "high",
+    "date_ranges": ["last_7_days", "last_30_days", "last_90_days"],
+    "concurrent_reports": 25,
+    "real_time_streams": 10
+  },
+  "database": {
+    "monitor_connections": true,
+    "monitor_query_performance": true,
+    "check_cache_hit_rate": true
+  },
+  "timeouts": {
+    "dashboard_queries": 15,
+    "report_generation": 60,
+    "data_export": 120
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true,
+    "query_performance_metrics": true
+  }
+}

@@ -1,23 +1,21 @@
-"""
-Webhook API endpoints
+"""Webhook API endpoints.
 """
 
-from typing import Dict, Any, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from loguru import logger
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import get_current_user
 from core.database import get_db
-from core.auth import get_current_user
 from models import User, Workspace
 from services.webhook_service import (
-    webhook_service,
+    WebhookDeliveryStatus,
     WebhookEvent,
     WebhookStatus,
-    WebhookDeliveryStatus,
-    WebhookSubscription
+    webhook_service,
 )
-
 
 router = APIRouter(prefix="/api/v1/webhooks")
 
@@ -27,19 +25,18 @@ async def create_webhook_subscription(
     workspace_id: str,
     name: str,
     url: str,
-    events: List[WebhookEvent],
-    headers: Optional[Dict[str, str]] = None,
-    metadata: Optional[Dict[str, Any]] = None,
+    events: list[WebhookEvent],
+    headers: dict[str, str] | None = None,
+    metadata: dict[str, Any] | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Create a new webhook subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Create a new webhook subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     try:
         subscription = await webhook_service.create_subscription(
             workspace_id=workspace_id,
@@ -47,9 +44,9 @@ async def create_webhook_subscription(
             url=url,
             events=events,
             headers=headers,
-            metadata=metadata
+            metadata=metadata,
         )
-        
+
         return {
             "id": subscription.id,
             "name": subscription.name,
@@ -57,33 +54,32 @@ async def create_webhook_subscription(
             "events": [e.value for e in subscription.events],
             "secret": subscription.secret,
             "status": subscription.status.value,
-            "created_at": subscription.created_at.isoformat()
+            "created_at": subscription.created_at.isoformat(),
         }
-        
+
     except Exception as e:
-        logger.error(f"Error creating webhook subscription: {str(e)}")
+        logger.error(f"Error creating webhook subscription: {e!s}")
         raise HTTPException(status_code=500, detail="Failed to create webhook subscription")
 
 
 @router.get("/subscriptions")
 async def list_webhook_subscriptions(
     workspace_id: str,
-    status: Optional[WebhookStatus] = None,
+    status: WebhookStatus | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """List webhook subscriptions for a workspace"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """List webhook subscriptions for a workspace."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     subscriptions = await webhook_service.list_subscriptions(
         workspace_id=workspace_id,
-        status=status
+        status=status,
     )
-    
+
     return {
         "total": len(subscriptions),
         "subscriptions": [
@@ -95,10 +91,10 @@ async def list_webhook_subscriptions(
                 "status": sub.status.value,
                 "created_at": sub.created_at.isoformat(),
                 "last_triggered_at": sub.last_triggered_at.isoformat() if sub.last_triggered_at else None,
-                "failure_count": sub.failure_count
+                "failure_count": sub.failure_count,
             }
             for sub in subscriptions
-        ]
+        ],
     }
 
 
@@ -107,19 +103,18 @@ async def get_webhook_subscription(
     subscription_id: str,
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Get a specific webhook subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Get a specific webhook subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     subscription = await webhook_service.get_subscription(subscription_id, workspace_id)
     if not subscription:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
-    
+
     return {
         "id": subscription.id,
         "name": subscription.name,
@@ -132,7 +127,7 @@ async def get_webhook_subscription(
         "updated_at": subscription.updated_at.isoformat(),
         "last_triggered_at": subscription.last_triggered_at.isoformat() if subscription.last_triggered_at else None,
         "failure_count": subscription.failure_count,
-        "metadata": subscription.metadata
+        "metadata": subscription.metadata,
     }
 
 
@@ -140,21 +135,20 @@ async def get_webhook_subscription(
 async def update_webhook_subscription(
     subscription_id: str,
     workspace_id: str,
-    name: Optional[str] = None,
-    url: Optional[str] = None,
-    events: Optional[List[WebhookEvent]] = None,
-    headers: Optional[Dict[str, str]] = None,
-    status: Optional[WebhookStatus] = None,
+    name: str | None = None,
+    url: str | None = None,
+    events: list[WebhookEvent] | None = None,
+    headers: dict[str, str] | None = None,
+    status: WebhookStatus | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Update a webhook subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Update a webhook subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     subscription = await webhook_service.update_subscription(
         subscription_id=subscription_id,
         workspace_id=workspace_id,
@@ -162,19 +156,19 @@ async def update_webhook_subscription(
         url=url,
         events=events,
         headers=headers,
-        status=status
+        status=status,
     )
-    
+
     if not subscription:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
-    
+
     return {
         "id": subscription.id,
         "name": subscription.name,
         "url": str(subscription.url),
         "events": [e.value for e in subscription.events],
         "status": subscription.status.value,
-        "updated_at": subscription.updated_at.isoformat()
+        "updated_at": subscription.updated_at.isoformat(),
     }
 
 
@@ -183,20 +177,19 @@ async def delete_webhook_subscription(
     subscription_id: str,
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Delete a webhook subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Delete a webhook subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     deleted = await webhook_service.delete_subscription(subscription_id, workspace_id)
-    
+
     if not deleted:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
-    
+
     return {"status": "deleted", "subscription_id": subscription_id}
 
 
@@ -204,29 +197,28 @@ async def delete_webhook_subscription(
 async def list_webhook_deliveries(
     subscription_id: str,
     workspace_id: str,
-    status: Optional[WebhookDeliveryStatus] = None,
+    status: WebhookDeliveryStatus | None = None,
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """List webhook deliveries for a subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """List webhook deliveries for a subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     # Verify subscription belongs to workspace
     subscription = await webhook_service.get_subscription(subscription_id, workspace_id)
     if not subscription:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
-    
+
     deliveries = await webhook_service.list_deliveries(
         subscription_id=subscription_id,
         status=status,
-        limit=limit
+        limit=limit,
     )
-    
+
     return {
         "total": len(deliveries),
         "deliveries": [
@@ -238,10 +230,10 @@ async def list_webhook_deliveries(
                 "response_status": delivery.response_status,
                 "created_at": delivery.created_at.isoformat(),
                 "delivered_at": delivery.delivered_at.isoformat() if delivery.delivered_at else None,
-                "error_message": delivery.error_message
+                "error_message": delivery.error_message,
             }
             for delivery in deliveries
-        ]
+        ],
     }
 
 
@@ -250,23 +242,22 @@ async def get_webhook_delivery(
     delivery_id: str,
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Get details of a specific webhook delivery"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Get details of a specific webhook delivery."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     delivery = await webhook_service.get_delivery(delivery_id)
     if not delivery:
         raise HTTPException(status_code=404, detail="Webhook delivery not found")
-    
+
     # Verify delivery belongs to workspace
     if delivery.payload.get("workspace_id") != workspace_id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     return {
         "id": delivery.id,
         "subscription_id": delivery.subscription_id,
@@ -279,7 +270,7 @@ async def get_webhook_delivery(
         "response_body": delivery.response_body,
         "created_at": delivery.created_at.isoformat(),
         "delivered_at": delivery.delivered_at.isoformat() if delivery.delivered_at else None,
-        "error_message": delivery.error_message
+        "error_message": delivery.error_message,
     }
 
 
@@ -288,32 +279,30 @@ async def retry_webhook_delivery(
     delivery_id: str,
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Manually retry a failed webhook delivery"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Manually retry a failed webhook delivery."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     # Verify delivery belongs to workspace
     delivery = await webhook_service.get_delivery(delivery_id)
     if not delivery or delivery.payload.get("workspace_id") != workspace_id:
         raise HTTPException(status_code=404, detail="Webhook delivery not found")
-    
+
     retried = await webhook_service.retry_delivery(delivery_id)
-    
+
     return {
         "status": "retrying" if retried else "failed",
-        "delivery_id": delivery_id
+        "delivery_id": delivery_id,
     }
 
 
 @router.get("/events")
-async def list_webhook_events() -> Dict[str, Any]:
-    """List all available webhook events"""
-    
+async def list_webhook_events() -> dict[str, Any]:
+    """List all available webhook events."""
     events = {}
     for event in WebhookEvent:
         category = event.value.split(".")[0]
@@ -321,9 +310,9 @@ async def list_webhook_events() -> Dict[str, Any]:
             events[category] = []
         events[category].append({
             "name": event.value,
-            "description": event.name.replace("_", " ").title()
+            "description": event.name.replace("_", " ").title(),
         })
-    
+
     return {"events": events}
 
 
@@ -332,62 +321,60 @@ async def test_webhook(
     subscription_id: str,
     workspace_id: str,
     event: WebhookEvent = WebhookEvent.INTEGRATION_CONNECTED,
-    payload: Optional[Dict[str, Any]] = None,
+    payload: dict[str, Any] | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Send a test webhook to verify configuration"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Send a test webhook to verify configuration."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     # Verify subscription
     subscription = await webhook_service.get_subscription(subscription_id, workspace_id)
     if not subscription:
         raise HTTPException(status_code=404, detail="Webhook subscription not found")
-    
+
     # Send test webhook
     test_payload = payload or {
         "test": True,
         "message": "This is a test webhook",
-        "subscription_id": subscription_id
+        "subscription_id": subscription_id,
     }
-    
+
     delivery_ids = await webhook_service.trigger_event(
         workspace_id=workspace_id,
         event=event,
         payload=test_payload,
-        user_id=str(current_user.id)
+        user_id=str(current_user.id),
     )
-    
+
     return {
         "status": "sent",
         "delivery_ids": delivery_ids,
-        "event": event.value
+        "event": event.value,
     }
 
 
 @router.get("/statistics/{workspace_id}")
 async def get_webhook_statistics(
     workspace_id: str,
-    subscription_id: Optional[str] = None,
+    subscription_id: str | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-) -> Dict[str, Any]:
-    """Get webhook statistics for a workspace or subscription"""
-    
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Get webhook statistics for a workspace or subscription."""
     # Verify workspace access
     workspace = await db.get(Workspace, workspace_id)
     if not workspace or workspace.owner_id != current_user.id:
         raise HTTPException(status_code=403, detail="Access denied")
-    
+
     stats = await webhook_service.get_statistics(
         workspace_id=workspace_id,
-        subscription_id=subscription_id
+        subscription_id=subscription_id,
     )
-    
+
     return stats
 
 
@@ -395,26 +382,25 @@ async def get_webhook_statistics(
 async def verify_webhook_signature(
     request: Request,
     secret: str,
-    signature_header: str = "X-HODOS-Signature"
-) -> Dict[str, Any]:
-    """Verify a webhook signature (for webhook receivers)"""
-    
+    signature_header: str = "X-HODOS-Signature",
+) -> dict[str, Any]:
+    """Verify a webhook signature (for webhook receivers)."""
     # Get signature from header
     signature = request.headers.get(signature_header)
     if not signature:
         raise HTTPException(status_code=400, detail="Missing signature header")
-    
+
     # Get raw body
     body = await request.body()
-    
+
     # Verify signature
     valid = await webhook_service.verify_signature(
         secret=secret,
         payload=body.decode(),
-        signature=signature
+        signature=signature,
     )
-    
+
     return {
         "valid": valid,
-        "signature": signature
+        "signature": signature,
     }

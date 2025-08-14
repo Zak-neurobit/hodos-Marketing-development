@@ -1,0 +1,95 @@
+# Bun configuration for HODOS Marketing frontend
+
+# Package management optimizations
+[install]
+# Use the fastest compression algorithm for better install performance
+frozenLockfile = false
+# Save exact versions
+save = true
+# Production install excludes devDependencies
+production = false
+
+# Auto-install peer dependencies
+[install.peer]
+auto = true
+
+# Cache settings for faster builds
+[install.cache]
+# Set custom cache directory
+dir = "~/.bun/cache"
+# Disable cache in CI environments
+disable = false
+
+# Runtime performance optimizations
+[run]
+# Enable watch mode for development
+watch = true
+# Set hot reload for better DX
+hot = true
+
+# Transpiler settings
+[transpiler]
+# Target modern JavaScript
+target = "bun"
+# Enable JSX for React
+jsx = "react"
+# Keep imports for better tree-shaking
+keepImports = true
+
+# Bundler optimizations for production builds
+[bundler]
+# Enable minification
+minify = true
+# Generate sourcemaps for debugging
+sourcemap = "external"
+# Target browser environment
+target = "browser"
+# Set public path for assets
+publicPath = "/"
+
+# Development server settings
+[serve]
+# Port for development server
+port = 3000
+# Enable HTTPS in development
+https = false
+# Host binding
+host = "0.0.0.0"
+
+# Test runner configuration
+[test]
+# Use React's automatic runtime
+jsx = "react"
+# Set test timeout
+timeout = 10000
+# Coverage settings
+coverage = true
+coverageReporter = ["text", "lcov", "html"]
+
+# Memory and performance limits
+[limits]
+# Max heap size in MB
+heap = 4096
+# Max stack size in MB
+stack = 10
+
+# Logging configuration
+[log]
+# Set log level
+level = "info"
+# Enable debug logs in development
+debug = false
+
+# Next.js specific optimizations
+[loader]
+".tsx" = "tsx"
+".ts" = "ts" 
+".jsx" = "jsx"
+".js" = "js"
+
+# Environment-specific settings
+[env]
+# Load .env files
+dotenv = true
+# Set default NODE_ENV
+NODE_ENV = "development"

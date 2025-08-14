@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""
-Simple test to check if API endpoints are working
+"""Simple test to check if API endpoints are working.
 """
 
+
 import requests
-import json
 
 # Test authentication
 print("Testing authentication...")
 response = requests.post(
     "http://localhost:8001/api/v1/auth/token",
-    data={"username": "test2@hodos.ai", "password": "SecureTest123!"}
+    data={"username": "test2@hodos.ai", "password": "SecureTest123!"},
 )
 
 if response.status_code == 200:
@@ -46,18 +45,18 @@ try:
             "product_description": "A simple test",
             "target_audience": "Everyone",
             "platform": "facebook",
-            "tone": "professional"
+            "tone": "professional",
         },
-        timeout=30  # 30 second timeout
+        timeout=30,  # 30 second timeout
     )
-    
+
     print(f"Response status: {response.status_code}")
     if response.status_code == 200:
         print("✅ AI endpoint working!")
         print(f"Response preview: {str(response.json())[:200]}...")
     else:
         print(f"❌ Error: {response.text}")
-        
+
 except requests.exceptions.Timeout:
     print("❌ Request timed out after 30 seconds")
 except Exception as e:

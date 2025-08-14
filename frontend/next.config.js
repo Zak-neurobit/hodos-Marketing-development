@@ -1,8 +1,9 @@
 /** @type {import('next').NextConfig} */
 
-const withBundleAnalyzer = require('@next/bundle-analyzer')({
-  enabled: process.env.ANALYZE === 'true',
-})
+// Bun compatibility: Use dynamic import for bundle analyzer
+const withBundleAnalyzer = process.env.ANALYZE === 'true' 
+  ? require('@next/bundle-analyzer')({ enabled: true })
+  : (config) => config
 
 const securityHeaders = [
   {
@@ -37,34 +38,64 @@ const securityHeaders = [
 
 const nextConfig = {
   reactStrictMode: true,
-  swcMinify: true,
+  // swcMinify is now default in Next.js 15, no need to specify
   compress: true,
   poweredByHeader: false,
   
   // Image optimization
   images: {
-    domains: ['localhost', 'api.hodos.marketing', 'placeholder.com'],
+    // domains is deprecated in Next.js 15, use remotePatterns instead
+    remotePatterns: [
+      {
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.hodos.marketing',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'placeholder.com',
+        port: '',
+        pathname: '/**',
+      },
+    ],
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60,
   },
   
-  // Experimental features for performance
+  // Package optimization
+  transpilePackages: [
+    'lucide-react',
+    '@radix-ui/react-dialog',
+    '@radix-ui/react-dropdown-menu',
+    '@radix-ui/react-select',
+    '@radix-ui/react-tabs',
+    '@radix-ui/react-toast',
+    '@radix-ui/react-tooltip',
+    'date-fns',
+    'recharts'
+  ],
+  
+  // Bun-specific optimizations
+  serverExternalPackages: ['sharp', 'canvas'],
+  
+  // Turbopack is enabled by default in Next.js 15 dev mode
+  // No additional configuration needed
+  
+  // Server external packages
+  serverExternalPackages: ['sharp', 'bcrypt'],
+  
   experimental: {
-    optimizeCss: true,
-    webVitalsAttribution: ['CLS', 'LCP'],
-    optimizePackageImports: [
-      'lucide-react',
-      '@radix-ui/react-dialog',
-      '@radix-ui/react-dropdown-menu',
-      '@radix-ui/react-select',
-      '@radix-ui/react-tabs',
-      '@radix-ui/react-toast',
-      '@radix-ui/react-tooltip',
-      'date-fns',
-      'recharts'
-    ]
+    // Enable incremental type checking
+    // typedRoutes: true, // Disabled until all routes are implemented
   },
   
   // API rewrites

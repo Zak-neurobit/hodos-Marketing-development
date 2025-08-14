@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""
-Demo of Advanced AI Features
-Predictive Analytics & Automated Creative Generation
+"""Demo of Advanced AI Features
+Predictive Analytics & Automated Creative Generation.
 """
 
 print("\n🤖 HODOS ADVANCED AI FEATURES")
@@ -57,7 +56,7 @@ anomalies = [
     ("Critical", "CTR Drop", "Facebook campaign CTR dropped 45% in 2 hours", "Pause and investigate creative fatigue"),
     ("High", "Spend Spike", "Google Ads spending 3x normal rate", "Check bid strategy settings"),
     ("Medium", "Conversion Pattern", "Unusual conversion spike at 3 AM", "Verify tracking pixel accuracy"),
-    ("Low", "Traffic Source", "New referral source contributing 15%", "Monitor for quality")
+    ("Low", "Traffic Source", "New referral source contributing 15%", "Monitor for quality"),
 ]
 
 print("\nDetected Anomalies:")
@@ -125,7 +124,7 @@ segments = [
     ("Parents 35-44", "88", "+112% lifetime value", "Repeat purchasers"),
     ("Fashion Enthusiasts 18-24", "85", "+89% engagement", "High social sharing"),
     ("Urban Millennials", "82", "+76% AOV", "Mobile-first shoppers"),
-    ("Fitness Community", "79", "+65% retention", "Brand advocates")
+    ("Fitness Community", "79", "+65% retention", "Brand advocates"),
 ]
 
 for segment, score, metric, insight in segments:
@@ -186,7 +185,7 @@ models = [
     ("Budget Optimizer Pro", "91.8%", "Active", "1.8M"),
     ("Audience Segmenter AI", "89.5%", "Active", "3.1M"),
     ("Creative Scorer ML", "87.3%", "Training", "950K"),
-    ("Trend Forecaster", "84.6%", "Active", "4.2M")
+    ("Trend Forecaster", "84.6%", "Active", "4.2M"),
 ]
 
 print("\n📊 Deployed Models:")
@@ -203,7 +202,7 @@ insights = [
     ("📈 Opportunity", "Audience expansion available", "Similar audiences in Austin showing 3x engagement"),
     ("⚡ Performance", "Creative fatigue warning", "Top ad losing effectiveness, refresh needed in 2 days"),
     ("💰 Revenue", "Pricing optimization", "A 10% price increase would maintain 92% of conversions"),
-    ("🎯 Targeting", "New segment discovered", "Pet owners over-indexing by 180% on conversions")
+    ("🎯 Targeting", "New segment discovered", "Pet owners over-indexing by 180% on conversions"),
 ]
 
 print("\nLatest AI Insights:")
@@ -238,8 +237,8 @@ print("  • AR/VR ad preview")
 print("  • Quantum computing optimization")
 print("  • Neural creative generation")
 
-print(f"\n📚 API Documentation: http://localhost:8001/docs#/ai-advanced")
-print(f"🧪 AI Playground: http://localhost:3002/ai-lab")
-print(f"📊 Model Dashboard: http://localhost:3002/ai-models")
+print("\n📚 API Documentation: http://localhost:8001/docs#/ai-advanced")
+print("🧪 AI Playground: http://localhost:3002/ai-lab")
+print("📊 Model Dashboard: http://localhost:3002/ai-models")
 
 print("\n✨ HODOS Marketing - AI That Thinks Ahead\n")

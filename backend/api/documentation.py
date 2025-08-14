@@ -1,20 +1,18 @@
-"""
-API Documentation Endpoints
-Provides documentation, SDKs, and developer resources
+"""API Documentation Endpoints
+Provides documentation, SDKs, and developer resources.
 """
 
-from fastapi import APIRouter, Response, Request, Depends, HTTPException
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
-from typing import Dict, Any, Optional
-import json
 from pydantic import BaseModel
 
+from ..auth import get_current_user
 from ..core.openapi import (
     OpenAPIConfig,
+    generate_api_client_sdk,
     generate_postman_collection,
-    generate_api_client_sdk
 )
-from ..auth import get_current_user
 from ..models import User
 
 router = APIRouter(prefix="/api/docs", tags=["documentation"])
@@ -22,6 +20,7 @@ router = APIRouter(prefix="/api/docs", tags=["documentation"])
 
 class SDKGenerationRequest(BaseModel):
     """Request for SDK generation."""
+
     language: str  # python, javascript, typescript
     include_examples: bool = True
     include_types: bool = True
@@ -29,17 +28,17 @@ class SDKGenerationRequest(BaseModel):
 
 class WebhookSubscriptionRequest(BaseModel):
     """Request for webhook subscription."""
+
     event_type: str
     endpoint_url: str
-    secret: Optional[str] = None
+    secret: str | None = None
     active: bool = True
 
 
 @router.get("/", response_class=HTMLResponse)
 async def get_documentation_portal(request: Request):
-    """
-    Get interactive API documentation portal.
-    
+    """Get interactive API documentation portal.
+
     Provides comprehensive documentation with examples and guides.
     """
     html_content = """
@@ -75,12 +74,12 @@ async def get_documentation_portal(request: Request):
                 </div>
             </div>
         </div>
-        
+
         <div class="container my-5">
             <div class="row">
                 <div class="col-md-8">
                     <h2 class="mb-4">Quick Start</h2>
-                    
+
                     <div class="card feature-card mb-4">
                         <div class="card-body">
                             <h5>1. Authentication</h5>
@@ -90,7 +89,7 @@ async def get_documentation_portal(request: Request):
   -d '{"email": "your@email.com", "password": "your_password"}'</code></pre>
                         </div>
                     </div>
-                    
+
                     <div class="card feature-card mb-4">
                         <div class="card-body">
                             <h5>2. Create a Campaign</h5>
@@ -117,7 +116,7 @@ response = requests.post(
 print(response.json())</code></pre>
                         </div>
                     </div>
-                    
+
                     <div class="card feature-card mb-4">
                         <div class="card-body">
                             <h5>3. Get ML Predictions</h5>
@@ -141,9 +140,9 @@ const prediction = await response.json();
 console.log(`Conversion probability: ${prediction.conversion_probability}`);</code></pre>
                         </div>
                     </div>
-                    
+
                     <h2 class="mb-4 mt-5">Core Features</h2>
-                    
+
                     <div class="row">
                         <div class="col-md-6 mb-3">
                             <div class="card feature-card h-100">
@@ -178,9 +177,9 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
                             </div>
                         </div>
                     </div>
-                    
+
                     <h2 class="mb-4 mt-5">Popular Endpoints</h2>
-                    
+
                     <div class="list-group">
                         <div class="list-group-item">
                             <div class="d-flex align-items-center">
@@ -220,7 +219,7 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
                         </div>
                     </div>
                 </div>
-                
+
                 <div class="col-md-4">
                     <h3>Resources</h3>
                     <div class="list-group mb-4">
@@ -240,7 +239,7 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
                             📘 TypeScript SDK
                         </a>
                     </div>
-                    
+
                     <h3>Rate Limits</h3>
                     <div class="card mb-4">
                         <div class="card-body">
@@ -249,7 +248,7 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
                             <p class="small mb-0"><strong>Enterprise:</strong> Unlimited</p>
                         </div>
                     </div>
-                    
+
                     <h3>Status</h3>
                     <div class="card">
                         <div class="card-body">
@@ -261,7 +260,7 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
                 </div>
             </div>
         </div>
-        
+
         <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.24.1/prism.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.24.1/components/prism-bash.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.24.1/components/prism-python.min.js"></script>
@@ -274,22 +273,20 @@ console.log(`Conversion probability: ${prediction.conversion_probability}`);</co
 
 @router.get("/openapi.json", response_class=JSONResponse)
 async def get_openapi_schema(request: Request):
-    """
-    Get OpenAPI 3.0 specification.
-    
+    """Get OpenAPI 3.0 specification.
+
     Returns the complete OpenAPI schema for the API.
     """
     return JSONResponse(
         content=OpenAPIConfig.custom_openapi(request.app),
-        media_type="application/json"
+        media_type="application/json",
     )
 
 
 @router.get("/postman", response_class=JSONResponse)
 async def get_postman_collection(request: Request):
-    """
-    Get Postman collection.
-    
+    """Get Postman collection.
+
     Returns a Postman collection for easy API testing.
     """
     collection = generate_postman_collection(request.app)
@@ -297,36 +294,35 @@ async def get_postman_collection(request: Request):
         content=collection,
         media_type="application/json",
         headers={
-            "Content-Disposition": "attachment; filename=hodos-marketing-api.postman_collection.json"
-        }
+            "Content-Disposition": "attachment; filename=hodos-marketing-api.postman_collection.json",
+        },
     )
 
 
 @router.get("/sdk/{language}", response_class=PlainTextResponse)
 async def get_sdk(request: Request, language: str):
-    """
-    Get API client SDK.
-    
+    """Get API client SDK.
+
     Generate SDK for specified programming language.
     Supported languages: python, javascript, typescript
     """
     try:
         sdk_code = generate_api_client_sdk(request.app, language)
-        
+
         # Set appropriate file extension
         extensions = {
             "python": "py",
             "javascript": "js",
-            "typescript": "ts"
+            "typescript": "ts",
         }
         ext = extensions.get(language, "txt")
-        
+
         return PlainTextResponse(
             content=sdk_code,
             media_type="text/plain",
             headers={
-                "Content-Disposition": f"attachment; filename=hodos-client.{ext}"
-            }
+                "Content-Disposition": f"attachment; filename=hodos-client.{ext}",
+            },
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -336,24 +332,23 @@ async def get_sdk(request: Request, language: str):
 async def generate_custom_sdk(
     request: Request,
     sdk_request: SDKGenerationRequest,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    Generate custom SDK with specific options.
-    
+    """Generate custom SDK with specific options.
+
     Allows customization of SDK generation with examples and types.
     """
     try:
         # Generate SDK with custom options
         sdk_code = generate_api_client_sdk(request.app, sdk_request.language)
-        
+
         # TODO: Apply customization options (examples, types, etc.)
-        
+
         return {
             "status": "success",
             "language": sdk_request.language,
             "sdk": sdk_code,
-            "options": sdk_request.dict()
+            "options": sdk_request.dict(),
         }
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -361,9 +356,8 @@ async def generate_custom_sdk(
 
 @router.get("/webhooks/events")
 async def get_webhook_events():
-    """
-    List available webhook events.
-    
+    """List available webhook events.
+
     Returns all webhook events that can be subscribed to.
     """
     events = [
@@ -374,8 +368,8 @@ async def get_webhook_events():
                 "campaign_id": "integer",
                 "name": "string",
                 "type": "string",
-                "channels": "array"
-            }
+                "channels": "array",
+            },
         },
         {
             "event": "campaign.status_changed",
@@ -384,8 +378,8 @@ async def get_webhook_events():
                 "campaign_id": "integer",
                 "old_status": "string",
                 "new_status": "string",
-                "reason": "string"
-            }
+                "reason": "string",
+            },
         },
         {
             "event": "conversion.tracked",
@@ -394,8 +388,8 @@ async def get_webhook_events():
                 "campaign_id": "integer",
                 "customer_id": "integer",
                 "conversion_type": "string",
-                "value": "number"
-            }
+                "value": "number",
+            },
         },
         {
             "event": "budget.depleted",
@@ -403,8 +397,8 @@ async def get_webhook_events():
             "payload": {
                 "campaign_id": "integer",
                 "remaining_budget": "number",
-                "daily_spend": "number"
-            }
+                "daily_spend": "number",
+            },
         },
         {
             "event": "ml.prediction",
@@ -412,41 +406,39 @@ async def get_webhook_events():
             "payload": {
                 "prediction_type": "string",
                 "customer_id": "integer",
-                "result": "object"
-            }
-        }
+                "result": "object",
+            },
+        },
     ]
-    
+
     return {"events": events}
 
 
 @router.post("/webhooks/subscribe")
 async def subscribe_webhook(
     webhook_request: WebhookSubscriptionRequest,
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
 ):
-    """
-    Subscribe to webhook events.
-    
+    """Subscribe to webhook events.
+
     Register an endpoint to receive webhook notifications.
     """
     # TODO: Implement webhook subscription logic
     # This would typically store the subscription in database
-    
+
     return {
         "status": "success",
         "subscription_id": "sub_123456",
         "event_type": webhook_request.event_type,
         "endpoint_url": webhook_request.endpoint_url,
-        "active": webhook_request.active
+        "active": webhook_request.active,
     }
 
 
 @router.get("/examples/{endpoint_group}")
 async def get_api_examples(endpoint_group: str):
-    """
-    Get code examples for specific endpoint group.
-    
+    """Get code examples for specific endpoint group.
+
     Returns practical examples in multiple languages.
     """
     examples = {
@@ -490,10 +482,10 @@ const campaign = await client.createCampaign({
     end_date: '2024-08-31'
 });
 
-console.log(`Created campaign: ${campaign.id}`);"""
-                    }
-                }
-            ]
+console.log(`Created campaign: ${campaign.id}`);""",
+                    },
+                },
+            ],
         },
         "ml": {
             "description": "Machine learning prediction examples",
@@ -516,24 +508,23 @@ if insights['ml_scores']['churn_probability'] > 0.7:
         "type": "retention",
         "channels": ["email", "sms"],
         "target_customers": [customer_id]
-    })"""
-                    }
-                }
-            ]
-        }
+    })""",
+                    },
+                },
+            ],
+        },
     }
-    
+
     if endpoint_group not in examples:
         raise HTTPException(status_code=404, detail="Example group not found")
-    
+
     return examples[endpoint_group]
 
 
 @router.get("/changelog")
 async def get_api_changelog():
-    """
-    Get API changelog.
-    
+    """Get API changelog.
+
     Returns version history and changes.
     """
     changelog = [
@@ -545,8 +536,8 @@ async def get_api_changelog():
                 "Multi-channel campaign support",
                 "AI content generation with CrewAI",
                 "ML predictions for conversion, CTR, LTV, and churn",
-                "15+ platform integrations"
-            ]
+                "15+ platform integrations",
+            ],
         },
         {
             "version": "0.9.0",
@@ -555,19 +546,18 @@ async def get_api_changelog():
                 "Beta release",
                 "Added YouTube Ads integration",
                 "Implemented reinforcement learning budget optimizer",
-                "Enhanced email marketing capabilities"
-            ]
-        }
+                "Enhanced email marketing capabilities",
+            ],
+        },
     ]
-    
+
     return {"changelog": changelog}
 
 
 @router.get("/migration-guide")
 async def get_migration_guide():
-    """
-    Get migration guide from other platforms.
-    
+    """Get migration guide from other platforms.
+
     Provides guides for migrating from popular marketing platforms.
     """
     guides = {
@@ -577,10 +567,10 @@ async def get_migration_guide():
                 "Export contacts and companies from HubSpot",
                 "Use our import API to bulk upload customers",
                 "Map HubSpot workflows to HODOS campaigns",
-                "Configure webhook forwarding for real-time sync"
+                "Configure webhook forwarding for real-time sync",
             ],
             "estimated_time": "2-4 hours",
-            "automation_available": True
+            "automation_available": True,
         },
         "salesforce": {
             "title": "Migrating from Salesforce Marketing Cloud",
@@ -588,10 +578,10 @@ async def get_migration_guide():
                 "Export subscriber lists and journey data",
                 "Import customer data using our CDP endpoints",
                 "Recreate journeys as HODOS automation workflows",
-                "Set up bi-directional sync with Salesforce CRM"
+                "Set up bi-directional sync with Salesforce CRM",
             ],
             "estimated_time": "4-8 hours",
-            "automation_available": True
+            "automation_available": True,
         },
         "mailchimp": {
             "title": "Migrating from Mailchimp",
@@ -599,11 +589,11 @@ async def get_migration_guide():
                 "Export audience and campaign data",
                 "Import contacts with tags and segments",
                 "Recreate email templates in visual builder",
-                "Set up automation workflows"
+                "Set up automation workflows",
             ],
             "estimated_time": "1-2 hours",
-            "automation_available": True
-        }
+            "automation_available": True,
+        },
     }
-    
+
     return {"migration_guides": guides}

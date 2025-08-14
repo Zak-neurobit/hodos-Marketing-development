@@ -1,15 +1,15 @@
-"""
-Minimal FastAPI application for testing
+"""Minimal FastAPI application for testing.
 """
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
 from core.config import settings
 
 app = FastAPI(
     title="HODOS Marketing API",
     version="1.0.0",
-    description="AI-powered marketing platform API"
+    description="AI-powered marketing platform API",
 )
 
 # Configure CORS

@@ -1,9 +1,10 @@
-from uuid import uuid4
+import enum
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Enum, Float, Text
+from uuid import uuid4
+
+from sqlalchemy import JSON, Column, DateTime, Enum, Float, ForeignKey, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-import enum
 
 from core.database import Base
 
@@ -31,22 +32,22 @@ class OptimizationLog(Base):
     campaign_id = Column(UUID(as_uuid=True), ForeignKey("campaigns.id"), nullable=False)
     type = Column(Enum(OptimizationType), nullable=False)
     status = Column(Enum(OptimizationStatus), default=OptimizationStatus.PENDING)
-    
+
     # Optimization Details
     reason = Column(Text)
     changes = Column(JSON, nullable=False)
-    
+
     # Performance Impact
     metrics_before = Column(JSON, default={})
     metrics_after = Column(JSON, default={})
     impact_score = Column(Float)
-    
+
     # AI Analysis
     ai_confidence = Column(Float)
     ai_reasoning = Column(JSON, default={})
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     applied_at = Column(DateTime)
-    
+
     # Relationships
     campaign = relationship("Campaign", back_populates="optimization_logs")

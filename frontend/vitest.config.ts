@@ -8,6 +8,14 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    exclude: [
+      'node_modules',
+      'dist',
+      '.idea',
+      '.git',
+      '.cache',
+      'e2e/**/*', // Exclude e2e tests from Vitest
+    ],
     coverage: {
       reporter: ['text', 'json', 'html'],
       exclude: [

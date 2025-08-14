@@ -1,4 +1,4 @@
-"""Pydantic schemas for GoHighLevel (GHL) integration
+"""Pydantic schemas for GoHighLevel (GHL) integration.
 
 This module defines the request/response schemas for GHL API v2:
 - Contact synchronization schemas
@@ -7,32 +7,34 @@ This module defines the request/response schemas for GHL API v2:
 - Analytics response schemas
 """
 
-from typing import Dict, List, Optional, Any
-from datetime import datetime
-from pydantic import BaseModel, Field, validator, EmailStr
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
-from ..models.ghl_integration import CampaignStatus, MessageStatus
+from pydantic import BaseModel, EmailStr, Field, validator
 
+from ..models.ghl_integration import CampaignStatus, MessageStatus
 
 # Email Campaign Schemas
 
 class GHLEmailCampaignCreate(BaseModel):
-    """Create email campaign schema"""
+    """Create email campaign schema."""
+
     name: str = Field(..., min_length=1, max_length=255)
     subject: str = Field(..., min_length=1, max_length=200)
     content: str = Field(..., min_length=1)
     from_email: EmailStr
-    reply_to: Optional[EmailStr] = None
-    tags: List[str] = Field(default_factory=list)
-    segment_filters: Dict[str, Any] = Field(default_factory=dict)
-    schedule_time: Optional[datetime] = None
+    reply_to: EmailStr | None = None
+    tags: list[str] = Field(default_factory=list)
+    segment_filters: dict[str, Any] = Field(default_factory=dict)
+    schedule_time: datetime | None = None
     timezone: str = Field(default="UTC")
 
 
 class GHLEmailContentGenerate(BaseModel):
-    """Generate email content schema"""
-    business_info: Dict[str, Any] = Field(..., description="Business information")
+    """Generate email content schema."""
+
+    business_info: dict[str, Any] = Field(..., description="Business information")
     campaign_goal: str = Field(..., min_length=1, description="Campaign objective")
     target_audience: str = Field(..., min_length=1, description="Target audience description")
     tone: str = Field(default="professional", description="Email tone")
@@ -40,61 +42,66 @@ class GHLEmailContentGenerate(BaseModel):
 
 
 class GHLEmailContentResponse(BaseModel):
-    """Email content response schema"""
+    """Email content response schema."""
+
     subject: str
     preview_text: str
     html_content: str
     text_content: str
-    cta_suggestions: List[str]
-    subject_variations: List[str]
-    images: List[str] = Field(default_factory=list)
+    cta_suggestions: list[str]
+    subject_variations: list[str]
+    images: list[str] = Field(default_factory=list)
 
 
 class GHLNurtureSequenceCreate(BaseModel):
-    """Create nurture sequence schema"""
+    """Create nurture sequence schema."""
+
     workspace_id: str
     lead_source: str = Field(..., min_length=1)
-    product_info: Dict[str, Any] = Field(..., description="Product/service information")
+    product_info: dict[str, Any] = Field(..., description="Product/service information")
     sequence_length: int = Field(default=7, ge=3, le=14)
-    channels: List[str] = Field(default=["email"], description="Communication channels")
+    channels: list[str] = Field(default=["email"], description="Communication channels")
 
 
 class GHLAutomationCampaignCreate(BaseModel):
-    """Complete automation campaign schema"""
-    business_profile: Dict[str, Any] = Field(..., description="Complete business profile")
-    campaign_config: Dict[str, Any] = Field(..., description="Campaign configuration")
+    """Complete automation campaign schema."""
+
+    business_profile: dict[str, Any] = Field(..., description="Complete business profile")
+    campaign_config: dict[str, Any] = Field(..., description="Campaign configuration")
 
 
 # Contact Schemas
 
 class GHLContactBase(BaseModel):
-    """Base GHL contact schema"""
+    """Base GHL contact schema."""
+
     first_name: str = Field(..., min_length=1, max_length=100)
-    last_name: Optional[str] = Field(None, max_length=100)
-    email: Optional[EmailStr] = None
-    phone: Optional[str] = Field(None, min_length=10, max_length=20)
-    tags: List[str] = Field(default_factory=list)
-    custom_fields: Dict[str, Any] = Field(default_factory=dict)
+    last_name: str | None = Field(None, max_length=100)
+    email: EmailStr | None = None
+    phone: str | None = Field(None, min_length=10, max_length=20)
+    tags: list[str] = Field(default_factory=list)
+    custom_fields: dict[str, Any] = Field(default_factory=dict)
 
 
 class GHLContactResponse(GHLContactBase):
-    """GHL contact response schema"""
+    """GHL contact response schema."""
+
     id: UUID
     workspace_id: UUID
     ghl_id: str
     ghl_location_id: str
-    company: Optional[str]
-    ghl_data: Dict[str, Any]
+    company: str | None
+    ghl_data: dict[str, Any]
     total_messages_sent: int
     total_messages_received: int
-    last_contacted: Optional[datetime]
-    last_replied: Optional[datetime]
+    last_contacted: datetime | None
+    last_replied: datetime | None
     is_active: bool
     do_not_contact: bool
-    last_synced: Optional[datetime]
+    last_synced: datetime | None
     created_at: datetime
     updated_at: datetime
-    
+
     class Config:
         orm_mode = True
         from_attributes = True
@@ -103,40 +110,43 @@ class GHLContactResponse(GHLContactBase):
 # Campaign Schemas
 
 class GHLCampaignCreate(BaseModel):
-    """Schema for creating GHL campaign"""
+    """Schema for creating GHL campaign."""
+
     name: str = Field(..., min_length=1, max_length=255)
-    description: Optional[str] = None
+    description: str | None = None
     message: str = Field(..., min_length=1, max_length=1600)
-    workflow_id: Optional[str] = None
-    tags: List[str] = Field(default_factory=list)
-    segment_filters: Dict[str, Any] = Field(default_factory=dict)
-    schedule_time: Optional[datetime] = None
+    workflow_id: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    segment_filters: dict[str, Any] = Field(default_factory=dict)
+    schedule_time: datetime | None = None
     timezone: str = Field(default="UTC", max_length=50)
-    
-    @validator('schedule_time')
+
+    @validator("schedule_time")
     def validate_schedule_time(cls, v):
-        if v and v <= datetime.utcnow():
-            raise ValueError('Schedule time must be in the future')
+        if v and v <= datetime.now(UTC):
+            raise ValueError("Schedule time must be in the future")
         return v
 
 
 class GHLCampaignUpdate(BaseModel):
-    """Schema for updating GHL campaign"""
-    name: Optional[str] = Field(None, min_length=1, max_length=255)
-    description: Optional[str] = None
-    message: Optional[str] = Field(None, min_length=1, max_length=1600)
-    tags: Optional[List[str]] = None
-    segment_filters: Optional[Dict[str, Any]] = None
-    schedule_time: Optional[datetime] = None
-    timezone: Optional[str] = Field(None, max_length=50)
+    """Schema for updating GHL campaign."""
+
+    name: str | None = Field(None, min_length=1, max_length=255)
+    description: str | None = None
+    message: str | None = Field(None, min_length=1, max_length=1600)
+    tags: list[str] | None = None
+    segment_filters: dict[str, Any] | None = None
+    schedule_time: datetime | None = None
+    timezone: str | None = Field(None, max_length=50)
 
 
 class GHLCampaignResponse(GHLCampaignCreate):
-    """Schema for GHL campaign response"""
+    """Schema for GHL campaign response."""
+
     id: UUID
     workspace_id: UUID
-    ghl_workflow_id: Optional[str]
-    ghl_location_id: Optional[str]
+    ghl_workflow_id: str | None
+    ghl_location_id: str | None
     status: CampaignStatus
     total_recipients: int
     total_sent: int
@@ -145,9 +155,9 @@ class GHLCampaignResponse(GHLCampaignCreate):
     total_replied: int
     created_at: datetime
     updated_at: datetime
-    started_at: Optional[datetime]
-    completed_at: Optional[datetime]
-    
+    started_at: datetime | None
+    completed_at: datetime | None
+
     class Config:
         orm_mode = True
         from_attributes = True
@@ -156,45 +166,47 @@ class GHLCampaignResponse(GHLCampaignCreate):
 # Message Schemas
 
 class GHLMessageSend(BaseModel):
-    """Schema for sending single message via GHL"""
+    """Schema for sending single message via GHL."""
+
     phone_number: str = Field(..., min_length=10, max_length=20)
     message: str = Field(..., min_length=1, max_length=1600)
-    contact_id: Optional[str] = None
-    media_urls: List[str] = Field(default_factory=list)
-    
-    @validator('media_urls')
+    contact_id: str | None = None
+    media_urls: list[str] = Field(default_factory=list)
+
+    @validator("media_urls")
     def validate_media_urls(cls, v):
         if len(v) > 10:
-            raise ValueError('Maximum 10 media URLs allowed')
+            raise ValueError("Maximum 10 media URLs allowed")
         for url in v:
-            if not url.startswith(('http://', 'https://')):
-                raise ValueError(f'Invalid media URL: {url}')
+            if not url.startswith(("http://", "https://")):
+                raise ValueError(f"Invalid media URL: {url}")
         return v
 
 
 class GHLMessageResponse(BaseModel):
-    """Schema for GHL message response"""
+    """Schema for GHL message response."""
+
     id: UUID
     workspace_id: UUID
-    campaign_id: Optional[UUID]
-    ghl_contact_id: Optional[str]
-    ghl_message_id: Optional[str]
-    ghl_conversation_id: Optional[str]
-    phone_number: Optional[str]
+    campaign_id: UUID | None
+    ghl_contact_id: str | None
+    ghl_message_id: str | None
+    ghl_conversation_id: str | None
+    phone_number: str | None
     message: str
-    media_urls: List[str]
+    media_urls: list[str]
     direction: str
     status: MessageStatus
-    sent_at: Optional[datetime]
-    delivered_at: Optional[datetime]
-    received_at: Optional[datetime]
-    read_at: Optional[datetime]
-    error: Optional[str]
+    sent_at: datetime | None
+    delivered_at: datetime | None
+    received_at: datetime | None
+    read_at: datetime | None
+    error: str | None
     click_count: int
     segments: int
     cost: float
     created_at: datetime
-    
+
     class Config:
         orm_mode = True
         from_attributes = True
@@ -203,28 +215,30 @@ class GHLMessageResponse(BaseModel):
 # Workflow Schemas
 
 class GHLWorkflowCreate(BaseModel):
-    """Schema for creating GHL workflow"""
+    """Schema for creating GHL workflow."""
+
     name: str = Field(..., min_length=1, max_length=255)
-    description: Optional[str] = None
+    description: str | None = None
     trigger_type: str = Field(default="manual", max_length=50)
-    actions: List[Dict[str, Any]] = Field(default_factory=list)
+    actions: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class GHLWorkflowResponse(BaseModel):
-    """Schema for GHL workflow response"""
+    """Schema for GHL workflow response."""
+
     id: UUID
     workspace_id: UUID
     ghl_id: str
     name: str
-    description: Optional[str]
+    description: str | None
     trigger_type: str
     status: str
     total_enrollments: int
     total_completions: int
     created_at: datetime
     updated_at: datetime
-    last_triggered: Optional[datetime]
-    
+    last_triggered: datetime | None
+
     class Config:
         orm_mode = True
         from_attributes = True
@@ -233,23 +247,24 @@ class GHLWorkflowResponse(BaseModel):
 # Conversation Schemas
 
 class GHLConversationResponse(BaseModel):
-    """Schema for GHL conversation response"""
+    """Schema for GHL conversation response."""
+
     id: UUID
     workspace_id: UUID
     ghl_id: str
-    ghl_contact_id: Optional[str]
-    type: Optional[str]
+    ghl_contact_id: str | None
+    type: str | None
     status: str
-    last_message: Optional[str]
-    last_message_date: Optional[datetime]
-    last_message_direction: Optional[str]
+    last_message: str | None
+    last_message_date: datetime | None
+    last_message_direction: str | None
     unread_count: int
     message_count: int
-    assigned_to: Optional[str]
+    assigned_to: str | None
     created_at: datetime
     updated_at: datetime
-    closed_at: Optional[datetime]
-    
+    closed_at: datetime | None
+
     class Config:
         orm_mode = True
         from_attributes = True
@@ -258,12 +273,13 @@ class GHLConversationResponse(BaseModel):
 # Analytics Schemas
 
 class GHLAnalyticsResponse(BaseModel):
-    """Schema for GHL analytics response"""
-    campaign: Dict[str, Any]
-    metrics: Dict[str, Any]
-    workflow_stats: Dict[str, Any]
-    engagement: Dict[str, Any]
-    
+    """Schema for GHL analytics response."""
+
+    campaign: dict[str, Any]
+    metrics: dict[str, Any]
+    workflow_stats: dict[str, Any]
+    engagement: dict[str, Any]
+
     class Config:
         orm_mode = True
 
@@ -271,7 +287,8 @@ class GHLAnalyticsResponse(BaseModel):
 # Sync Schemas
 
 class GHLSyncResponse(BaseModel):
-    """Schema for GHL sync response"""
+    """Schema for GHL sync response."""
+
     total_contacts: int
     synced: int
     sync_time: str
@@ -280,13 +297,14 @@ class GHLSyncResponse(BaseModel):
 # Webhook Schemas
 
 class GHLWebhookData(BaseModel):
-    """Schema for GHL webhook data"""
+    """Schema for GHL webhook data."""
+
     type: str
-    locationId: Optional[str] = None
-    contact: Optional[Dict[str, Any]] = None
-    conversation: Optional[Dict[str, Any]] = None
-    message: Optional[Dict[str, Any]] = None
-    opportunity: Optional[Dict[str, Any]] = None
-    
+    locationId: str | None = None
+    contact: dict[str, Any] | None = None
+    conversation: dict[str, Any] | None = None
+    message: dict[str, Any] | None = None
+    opportunity: dict[str, Any] | None = None
+
     class Config:
         extra = "allow"  # Allow additional GHL fields

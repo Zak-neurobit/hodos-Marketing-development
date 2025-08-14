@@ -1,9 +1,17 @@
-"""
-Optimized API client with caching, retry logic, and error handling
-"""
+/**
+ * Optimized API client with caching, retry logic, and error handling
+ */
 
-import axios, { AxiosError, AxiosInstance, AxiosRequestConfig } from 'axios'
+import axios, { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 import { z } from 'zod'
+import type {
+  CampaignCreateData,
+  CampaignUpdateData,
+  WorkspaceUpdateData,
+  CampaignAnalyticsParams,
+  AIContentOptions,
+  QueuedRequest
+} from '@/types'
 
 // Error schemas
 const ApiErrorSchema = z.object({
@@ -28,7 +36,7 @@ export class ApiClientError extends Error {
 }
 
 // Request interceptor for auth
-const authInterceptor = (config: AxiosRequestConfig) => {
+const authInterceptor = (config: InternalAxiosRequestConfig) => {
   const token = localStorage.getItem('access_token')
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`
@@ -176,10 +184,10 @@ export const api = {
     get: (id: string) =>
       apiClient.get(`/api/v1/campaigns/${id}`),
     
-    create: (data: any) =>
+    create: (data: CampaignCreateData) =>
       apiClient.post('/api/v1/campaigns', data),
     
-    update: (id: string, data: any) =>
+    update: (id: string, data: CampaignUpdateData) =>
       apiClient.put(`/api/v1/campaigns/${id}`, data),
     
     delete: (id: string) =>
@@ -200,7 +208,7 @@ export const api = {
     create: (data: { name: string; description?: string }) =>
       apiClient.post('/api/v1/workspaces', data),
     
-    update: (id: string, data: any) =>
+    update: (id: string, data: WorkspaceUpdateData) =>
       apiClient.put(`/api/v1/workspaces/${id}`, data),
     
     delete: (id: string) =>
@@ -217,7 +225,7 @@ export const api = {
         params: { workspace_id: workspaceId, ...params } 
       }),
     
-    campaigns: (workspaceId: string, params?: any) =>
+    campaigns: (workspaceId: string, params?: CampaignAnalyticsParams) =>
       apiClient.get(`/api/v1/analytics/campaigns`, {
         params: { workspace_id: workspaceId, ...params }
       }),
@@ -231,7 +239,7 @@ export const api = {
   
   // AI Content
   aiContent: {
-    generate: (data: { prompt: string; type: string; options?: any }) =>
+    generate: (data: { prompt: string; type: string; options?: AIContentOptions }) =>
       apiClient.post('/api/v1/ai/content/generate', data),
     
     optimize: (data: { content: string; goal: string }) =>
@@ -244,13 +252,9 @@ export const api = {
 
 // Request queue for offline support
 class RequestQueue {
-  private queue: Array<{
-    id: string
-    request: () => Promise<any>
-    timestamp: number
-  }> = []
+  private queue: QueuedRequest[] = []
   
-  add(request: () => Promise<any>) {
+  add(request: () => Promise<unknown>) {
     const id = Math.random().toString(36).substr(2, 9)
     this.queue.push({
       id,
@@ -279,7 +283,7 @@ class RequestQueue {
       if (this.queue.length > 0) {
         this.process()
       }
-    } catch (error) {
+    } catch (_error) {
       // Retry later
       setTimeout(() => this.process(), 5000)
     }

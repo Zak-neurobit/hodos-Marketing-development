@@ -1,35 +1,42 @@
+"""Platform connectors for various advertising platforms.
 """
-Platform connectors for various advertising platforms
-"""
-
-from .base import (
-    PlatformConnector, AdAccount, Campaign, AdSet, Ad, AdCreative,
-    CampaignStatus, CampaignObjective, BidStrategy, TargetingSpec,
-    CampaignMetrics
-)
-from .facebook import FacebookConnector
-from .google import GoogleConnector
-from .tiktok import TikTokConnector
-from .linkedin import LinkedInConnector
 
 # Import PlatformType from models
 from models.platform_account import PlatformType
 
+from .base import (
+    Ad,
+    AdAccount,
+    AdCreative,
+    AdSet,
+    BidStrategy,
+    Campaign,
+    CampaignMetrics,
+    CampaignObjective,
+    CampaignStatus,
+    PlatformConnector,
+    TargetingSpec,
+)
+from .facebook import FacebookConnector
+from .google import GoogleConnector
+from .linkedin import LinkedInConnector
+from .tiktok import TikTokConnector
+
 __all__ = [
-    'PlatformConnector',
-    'AdAccount',
-    'Campaign',
-    'AdSet',
-    'Ad',
-    'AdCreative',
-    'CampaignStatus',
-    'CampaignObjective',
-    'BidStrategy',
-    'TargetingSpec',
-    'CampaignMetrics',
-    'PlatformType',
-    'FacebookConnector',
-    'GoogleConnector',
-    'TikTokConnector',
-    'LinkedInConnector'
+    "Ad",
+    "AdAccount",
+    "AdCreative",
+    "AdSet",
+    "BidStrategy",
+    "Campaign",
+    "CampaignMetrics",
+    "CampaignObjective",
+    "CampaignStatus",
+    "FacebookConnector",
+    "GoogleConnector",
+    "LinkedInConnector",
+    "PlatformConnector",
+    "PlatformType",
+    "TargetingSpec",
+    "TikTokConnector",
 ]

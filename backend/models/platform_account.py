@@ -1,9 +1,10 @@
-from uuid import uuid4
+import enum
 from datetime import datetime
-from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Enum, Boolean
+from uuid import uuid4
+
+from sqlalchemy import JSON, Column, DateTime, Enum, ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
-import enum
 
 from core.database import Base
 
@@ -32,20 +33,20 @@ class PlatformAccount(Base):
     account_id = Column(String(255), nullable=False)
     account_name = Column(String(255))
     status = Column(Enum(AccountStatus), default=AccountStatus.ACTIVE)
-    
+
     # Encrypted credentials
     credentials = Column(JSON, nullable=False)
-    
+
     # Permissions
     permissions = Column(JSON, default=[])
-    
+
     # Metadata
     account_metadata = Column(JSON, default={})
     last_synced = Column(DateTime)
     sync_errors = Column(JSON, default=[])
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
+
     # Relationships
     workspace = relationship("Workspace", back_populates="platform_accounts")

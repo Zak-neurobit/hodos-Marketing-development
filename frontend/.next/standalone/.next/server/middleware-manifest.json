@@ -1,0 +1,36 @@
+{
+  "version": 3,
+  "middleware": {},
+  "functions": {
+    "/api/[...path]/route": {
+      "files": [
+        "server/server-reference-manifest.js",
+        "server/app/api/[...path]/route_client-reference-manifest.js",
+        "server/middleware-build-manifest.js",
+        "server/middleware-react-loadable-manifest.js",
+        "server/next-font-manifest.js",
+        "server/interception-route-rewrite-manifest.js",
+        "server/edge-runtime-webpack.js",
+        "server/app/api/[...path]/route.js"
+      ],
+      "name": "app/api/[...path]/route",
+      "page": "/api/[...path]/route",
+      "matchers": [
+        {
+          "regexp": "^/api/(?<path>.+?)$",
+          "originalSource": "/api/[...path]"
+        }
+      ],
+      "wasm": [],
+      "assets": [],
+      "env": {
+        "__NEXT_BUILD_ID": "d2oQ7POP7rskWBmxpmcnT",
+        "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "nLNqkM9n01H/bcUmz2bYvJRkexyful05BmmLtl5zmLk=",
+        "__NEXT_PREVIEW_MODE_ID": "198e28c998eac7ff45738241c4cc6ce7",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "335155334e568f0e3bbbc330eaf7147a410610485ccf9640914ab2a6a3cee23a",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "fb6007e546660156abcfd5e9a0267c32d59b602297ce534936714a36b1f3a5bf"
+      }
+    }
+  },
+  "sortedMiddleware": []
+}

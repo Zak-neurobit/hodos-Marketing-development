@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Launch the AI Agent Monitoring Interface
+"""Launch the AI Agent Monitoring Interface.
 
 This script starts the Gradio interface for monitoring and controlling
 the AI marketing agents.
@@ -25,7 +24,7 @@ def main():
     print("=" * 50)
     print("📊 Access the interface at: http://localhost:7860")
     print("=" * 50)
-    
+
     try:
         # Launch the Gradio interface
         launch_monitoring_interface()

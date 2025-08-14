@@ -1,15 +1,14 @@
-"""
-MFA Middleware
-Enforces multi-factor authentication on protected routes
+"""MFA Middleware
+Enforces multi-factor authentication on protected routes.
 """
 
-from typing import Optional, Callable
-from datetime import datetime, timedelta
-from fastapi import Request, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+
 import jwt
+from fastapi import HTTPException, Request, status
+from fastapi.security import HTTPBearer
+from sqlalchemy import select
 
 from core.config import settings
 from core.database import get_db
@@ -18,23 +17,22 @@ from models import User
 
 class MFAMiddleware:
     """Middleware to enforce MFA on protected routes."""
-    
+
     def __init__(
         self,
         require_mfa: bool = True,
-        mfa_check_interval_minutes: int = 30
+        mfa_check_interval_minutes: int = 30,
     ):
         self.require_mfa = require_mfa
         self.mfa_check_interval = timedelta(minutes=mfa_check_interval_minutes)
         self.security = HTTPBearer()
-    
+
     async def __call__(
         self,
         request: Request,
-        call_next: Callable
+        call_next: Callable,
     ):
         """Check MFA status for authenticated users."""
-        
         # Skip MFA check for public endpoints
         public_paths = [
             "/api/v1/auth/login",
@@ -45,46 +43,46 @@ class MFAMiddleware:
             "/health",
             "/docs",
             "/redoc",
-            "/openapi.json"
+            "/openapi.json",
         ]
-        
+
         if any(request.url.path.startswith(path) for path in public_paths):
             return await call_next(request)
-        
+
         # Get authorization header
         auth_header = request.headers.get("Authorization")
         if not auth_header or not auth_header.startswith("Bearer "):
             # Let the auth middleware handle this
             return await call_next(request)
-        
+
         # Decode token to get user ID
         token = auth_header.split(" ")[1]
         try:
             payload = jwt.decode(
                 token,
                 settings.SECRET_KEY,
-                algorithms=["HS256"]
+                algorithms=["HS256"],
             )
             user_id = payload.get("sub")
         except jwt.JWTError:
             # Let the auth middleware handle this
             return await call_next(request)
-        
+
         # Get user from database
         async for db in get_db():
             result = await db.execute(
-                select(User).where(User.id == user_id)
+                select(User).where(User.id == user_id),
             )
             user = result.scalar_one_or_none()
-            
+
             if not user:
                 return await call_next(request)
-            
+
             # Check if MFA is required
             if self.require_mfa and user.mfa_enabled:
                 # Check if MFA was recently verified
                 if user.last_mfa_verified:
-                    time_since_mfa = datetime.utcnow() - user.last_mfa_verified
+                    time_since_mfa = datetime.now(UTC) - user.last_mfa_verified
                     if time_since_mfa > self.mfa_check_interval:
                         # MFA verification expired
                         raise HTTPException(
@@ -92,8 +90,8 @@ class MFAMiddleware:
                             detail={
                                 "error": "MFA verification required",
                                 "code": "MFA_REQUIRED",
-                                "last_verified": user.last_mfa_verified.isoformat()
-                            }
+                                "last_verified": user.last_mfa_verified.isoformat(),
+                            },
                         )
                 else:
                     # MFA enabled but never verified in this session
@@ -102,54 +100,54 @@ class MFAMiddleware:
                         detail={
                             "error": "MFA verification required",
                             "code": "MFA_REQUIRED",
-                            "mfa_configured": True
-                        }
+                            "mfa_configured": True,
+                        },
                     )
-            
+
             # Store user in request state for downstream use
             request.state.user = user
             break
-        
+
         # Continue to the endpoint
         response = await call_next(request)
         return response
 
 
 def require_mfa(
-    mfa_check_interval_minutes: int = 30
+    mfa_check_interval_minutes: int = 30,
 ) -> Callable:
     """Decorator to require MFA for specific endpoints."""
-    
+
     def decorator(func: Callable) -> Callable:
         async def wrapper(request: Request, *args, **kwargs):
             # Check if user has MFA enabled and verified
             user = getattr(request.state, "user", None)
-            
+
             if user and user.mfa_enabled:
                 if not user.last_mfa_verified:
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail={
                             "error": "MFA verification required",
-                            "code": "MFA_REQUIRED"
-                        }
+                            "code": "MFA_REQUIRED",
+                        },
                     )
-                
-                time_since_mfa = datetime.utcnow() - user.last_mfa_verified
+
+                time_since_mfa = datetime.now(UTC) - user.last_mfa_verified
                 if time_since_mfa > timedelta(minutes=mfa_check_interval_minutes):
                     raise HTTPException(
                         status_code=status.HTTP_403_FORBIDDEN,
                         detail={
                             "error": "MFA verification expired",
                             "code": "MFA_EXPIRED",
-                            "last_verified": user.last_mfa_verified.isoformat()
-                        }
+                            "last_verified": user.last_mfa_verified.isoformat(),
+                        },
                     )
-            
+
             return await func(request, *args, **kwargs)
-        
+
         return wrapper
-    
+
     return decorator
 
 
@@ -175,5 +173,5 @@ def is_high_security_endpoint(path: str) -> bool:
                     return True
         elif path.startswith(pattern):
             return True
-    
+
     return False

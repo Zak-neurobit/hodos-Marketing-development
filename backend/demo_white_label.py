@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Demo of White-Label Capabilities
+"""Demo of White-Label Capabilities.
 """
 
 print("\n🏢 HODOS WHITE-LABEL PLATFORM")
@@ -81,7 +80,7 @@ print("\n🔐 Client Permissions Matrix:")
 permissions = [
     ("Viewer", "✓", "✓", "✓", "✗", "✗", "✗"),
     ("Editor", "✓", "✓", "✓", "✓", "✗", "✗"),
-    ("Admin", "✓", "✓", "✓", "✓", "✓", "✓")
+    ("Admin", "✓", "✓", "✓", "✓", "✓", "✓"),
 ]
 
 print("\nRole     View  Analytics  Reports  Edit  Budget  Users")
@@ -124,7 +123,7 @@ reports = [
     ("Daily Performance", "9:00 AM", "Key metrics, alerts"),
     ("Weekly Summary", "Monday 9:00 AM", "Week's performance, trends"),
     ("Monthly Analysis", "1st of month", "Deep dive, recommendations"),
-    ("Quarterly Review", "Quarterly", "Strategic insights, planning")
+    ("Quarterly Review", "Quarterly", "Strategic insights, planning"),
 ]
 
 print("\nReport Type         Schedule           Contents")
@@ -173,7 +172,7 @@ endpoints = [
     ("POST", "/api/v1/white-label/agencies/{id}/clients", "Add new client"),
     ("POST", "/api/v1/white-label/clients/{id}/invite", "Invite client user"),
     ("GET", "/api/v1/white-label/portal/{client_id}", "Get portal data"),
-    ("POST", "/api/v1/white-label/templates", "Create report template")
+    ("POST", "/api/v1/white-label/templates", "Create report template"),
 ]
 
 for method, path, desc in endpoints:
@@ -192,8 +191,8 @@ print("• Increase client retention")
 print("• Higher profit margins")
 print("• Focus on growth, not tools")
 
-print(f"\n📚 Full API Documentation: http://localhost:8001/docs")
-print(f"🤖 AI Monitoring Interface: http://localhost:7860")
-print(f"💻 Frontend Dashboard: http://localhost:3002")
+print("\n📚 Full API Documentation: http://localhost:8001/docs")
+print("🤖 AI Monitoring Interface: http://localhost:7860")
+print("💻 Frontend Dashboard: http://localhost:3002")
 
 print("\n✨ HODOS Marketing - Your Brand, Our Technology\n")

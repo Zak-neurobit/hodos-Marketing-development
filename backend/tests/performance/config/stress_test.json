@@ -1,0 +1,34 @@
+{
+  "name": "Stress Test - Breaking Point",
+  "description": "Push system to breaking point to find maximum capacity",
+  "test_file": "locustfile.py",
+  "users": 500,
+  "spawn_rate": 20,
+  "run_time": "30m",
+  "host": "http://localhost:8000",
+  "tags": ["stress", "capacity"],
+  "expected_metrics": {
+    "max_response_time_95p": 5000,
+    "max_failure_rate": 5.0,
+    "min_requests_per_second": 200
+  },
+  "user_distribution": {
+    "FreeUser": 50,
+    "ProUser": 35,
+    "EnterpriseUser": 15
+  },
+  "ramp_up": {
+    "stages": [
+      {"users": 50, "duration": "2m"},
+      {"users": 150, "duration": "5m"},
+      {"users": 300, "duration": "10m"},
+      {"users": 500, "duration": "13m"}
+    ]
+  },
+  "reporting": {
+    "generate_html": true,
+    "save_csv": true,
+    "custom_metrics": true,
+    "monitor_resources": true
+  }
+}

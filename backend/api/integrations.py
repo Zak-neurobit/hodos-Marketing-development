@@ -1,19 +1,18 @@
-"""
-Integration API Endpoints
-Handles third-party service integrations
+"""Integration API Endpoints
+Handles third-party service integrations.
 """
 
-from typing import List, Optional, Dict, Any
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-import uuid
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.database import get_db
-from core.security import get_current_active_user
-from models import User, Workspace
+from api.auth import get_current_user as get_current_active_user
+from models import User
+from models.integrations import Integration, IntegrationStatus
 from services.integration_service import IntegrationService
-from models.integrations import Integration, IntegrationType, IntegrationStatus
 
 router = APIRouter()
 
@@ -21,77 +20,87 @@ router = APIRouter()
 # Request/Response Models
 
 class ZapierSetupRequest(BaseModel):
-    """Request to setup Zapier integration"""
+    """Request to setup Zapier integration."""
+
     workspace_id: str
 
 
 class ZapierSetupResponse(BaseModel):
-    """Response for Zapier setup"""
+    """Response for Zapier setup."""
+
     app_key: str
     webhook_url: str
     auth_url: str
-    triggers: List[Dict[str, Any]]
-    actions: List[Dict[str, Any]]
+    triggers: list[dict[str, Any]]
+    actions: list[dict[str, Any]]
 
 
 class SlackOAuthRequest(BaseModel):
-    """Slack OAuth callback request"""
+    """Slack OAuth callback request."""
+
     workspace_id: str
     code: str
-    state: Optional[str] = None
+    state: str | None = None
 
 
 class SlackIntegrationResponse(BaseModel):
-    """Slack integration response"""
+    """Slack integration response."""
+
     workspace_name: str
     bot_user_id: str
-    channels: List[Dict[str, str]]
+    channels: list[dict[str, str]]
 
 
 class CRMSetupRequest(BaseModel):
-    """CRM integration setup request"""
+    """CRM integration setup request."""
+
     workspace_id: str
     crm_type: str = Field(..., regex="^(salesforce|hubspot|pipedrive)$")
-    credentials: Dict[str, Any]
-    sync_config: Optional[Dict[str, Any]] = None
+    credentials: dict[str, Any]
+    sync_config: dict[str, Any] | None = None
 
 
 class CRMSetupResponse(BaseModel):
-    """CRM setup response"""
+    """CRM setup response."""
+
     crm_type: str
     connection_id: str
     sync_enabled: bool
-    field_mappings: Dict[str, Any]
+    field_mappings: dict[str, Any]
 
 
 class WebhookCreateRequest(BaseModel):
-    """Create webhook request"""
+    """Create webhook request."""
+
     workspace_id: str
     name: str
     url: str
-    events: List[str]
-    secret: Optional[str] = None
-    headers: Optional[Dict[str, str]] = None
+    events: list[str]
+    secret: str | None = None
+    headers: dict[str, str] | None = None
 
 
 class WebhookResponse(BaseModel):
-    """Webhook response"""
+    """Webhook response."""
+
     integration_id: str
     webhook_url: str
     webhook_secret: str
-    events: List[str]
+    events: list[str]
 
 
 class IntegrationListResponse(BaseModel):
-    """List of integrations"""
-    integrations: List[Dict[str, Any]]
+    """List of integrations."""
+
+    integrations: list[dict[str, Any]]
     total: int
 
 
 class WebhookEventRequest(BaseModel):
-    """Webhook event trigger request"""
+    """Webhook event trigger request."""
+
     event_type: str
-    data: Dict[str, Any]
+    data: dict[str, Any]
 
 
 # Zapier Endpoints
@@ -100,19 +109,18 @@ class WebhookEventRequest(BaseModel):
 async def setup_zapier_integration(
     request: ZapierSetupRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Setup Zapier integration for workspace"""
-    
+    """Setup Zapier integration for workspace."""
     # Verify workspace access
     # TODO: Add workspace permission check
-    
+
     async with IntegrationService() as service:
         result = await service.setup_zapier_integration(
             workspace_id=request.workspace_id,
-            db=db
+            db=db,
         )
-    
+
     return ZapierSetupResponse(**result)
 
 
@@ -120,34 +128,32 @@ async def setup_zapier_integration(
 async def handle_zapier_webhook(
     app_key: str,
     request: Request,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Handle incoming Zapier webhook"""
-    
+    """Handle incoming Zapier webhook."""
     data = await request.json()
     event_type = data.get("event")
-    
+
     async with IntegrationService() as service:
         result = await service.handle_zapier_webhook(
             app_key=app_key,
             event_type=event_type,
             data=data,
-            db=db
+            db=db,
         )
-    
+
     return result
 
 
 @router.get("/zapier/auth")
 async def zapier_auth_page():
-    """Zapier authentication page"""
-    
+    """Zapier authentication page."""
     # This would return an HTML page for Zapier OAuth flow
     # In production, this would be a proper OAuth implementation
-    
+
     return {
         "message": "Zapier authentication page",
-        "instructions": "Use the app key and secret from setup"
+        "instructions": "Use the app key and secret from setup",
     }
 
 
@@ -157,20 +163,19 @@ async def zapier_auth_page():
 async def setup_slack_integration(
     request: SlackOAuthRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Complete Slack OAuth and setup integration"""
-    
+    """Complete Slack OAuth and setup integration."""
     # Verify workspace access
     # TODO: Add workspace permission check
-    
+
     async with IntegrationService() as service:
         result = await service.setup_slack_integration(
             workspace_id=request.workspace_id,
             oauth_code=request.code,
-            db=db
+            db=db,
         )
-    
+
     return SlackIntegrationResponse(**result)
 
 
@@ -178,35 +183,33 @@ async def setup_slack_integration(
 async def slack_oauth_redirect(
     code: str,
     state: str,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Slack OAuth redirect handler"""
-    
+    """Slack OAuth redirect handler."""
     # In production, decode state to get workspace_id and user info
     # For demo, using a placeholder
-    
+
     return {
         "message": "Slack OAuth successful",
         "code": code,
-        "next_step": "Call POST /api/v1/integrations/slack/setup with this code"
+        "next_step": "Call POST /api/v1/integrations/slack/setup with this code",
     }
 
 
 @router.post("/slack/events")
 async def handle_slack_events(
     request: Request,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Handle Slack event callbacks"""
-    
+    """Handle Slack event callbacks."""
     data = await request.json()
-    
+
     async with IntegrationService() as service:
         result = await service.handle_slack_event(
             event_data=data,
-            db=db
+            db=db,
         )
-    
+
     return result
 
 
@@ -215,27 +218,26 @@ async def send_slack_message(
     workspace_id: str,
     channel: str,
     text: str,
-    attachments: Optional[List[Dict]] = None,
+    attachments: list[dict] | None = None,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Send message to Slack channel"""
-    
+    """Send message to Slack channel."""
     # Find Slack workspace by HODOS workspace ID
     # TODO: Implement workspace lookup
-    
+
     async with IntegrationService() as service:
         success = await service.send_slack_notification(
             slack_workspace_id=workspace_id,  # This would be the Slack workspace ID
             channel=channel,
             text=text,
             attachments=attachments,
-            db=db
+            db=db,
         )
-    
+
     if not success:
         raise HTTPException(status_code=500, detail="Failed to send Slack message")
-    
+
     return {"success": True, "message": "Message sent to Slack"}
 
 
@@ -245,21 +247,20 @@ async def send_slack_message(
 async def setup_crm_integration(
     request: CRMSetupRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Setup CRM integration"""
-    
+    """Setup CRM integration."""
     # Verify workspace access
     # TODO: Add workspace permission check
-    
+
     async with IntegrationService() as service:
         result = await service.setup_crm_integration(
             workspace_id=request.workspace_id,
             crm_type=request.crm_type,
             credentials=request.credentials,
-            db=db
+            db=db,
         )
-    
+
     return CRMSetupResponse(**result)
 
 
@@ -268,20 +269,20 @@ async def sync_crm_data(
     connection_id: str,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Trigger CRM data sync"""
-    
+    """Trigger CRM data sync."""
+
     # Run sync in background
     async def run_sync():
         async with IntegrationService() as service:
             await service.sync_crm_data(connection_id, db)
-    
+
     background_tasks.add_task(run_sync)
-    
+
     return {
         "message": "CRM sync started",
-        "connection_id": connection_id
+        "connection_id": connection_id,
     }
 
 
@@ -289,17 +290,16 @@ async def sync_crm_data(
 async def get_crm_sync_status(
     connection_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Get CRM sync status"""
-    
+    """Get CRM sync status."""
     # TODO: Implement status retrieval
-    
+
     return {
         "connection_id": connection_id,
         "last_sync": "2024-01-20T10:30:00Z",
         "status": "success",
-        "records_synced": 1250
+        "records_synced": 1250,
     }
 
 
@@ -309,10 +309,9 @@ async def get_crm_sync_status(
 async def create_webhook(
     request: WebhookCreateRequest,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Create custom webhook integration"""
-    
+    """Create custom webhook integration."""
     async with IntegrationService() as service:
         result = await service.create_webhook(
             workspace_id=request.workspace_id,
@@ -320,9 +319,9 @@ async def create_webhook(
             url=request.url,
             events=request.events,
             secret=request.secret,
-            db=db
+            db=db,
         )
-    
+
     return WebhookResponse(**result)
 
 
@@ -332,24 +331,24 @@ async def trigger_webhook_event(
     request: WebhookEventRequest,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Trigger webhook event for testing"""
-    
+    """Trigger webhook event for testing."""
+
     async def send_webhooks():
         async with IntegrationService() as service:
             await service.trigger_webhook(
                 workspace_id=workspace_id,
                 event_type=request.event_type,
                 data=request.data,
-                db=db
+                db=db,
             )
-    
+
     background_tasks.add_task(send_webhooks)
-    
+
     return {
         "message": "Webhook event triggered",
-        "event_type": request.event_type
+        "event_type": request.event_type,
     }
 
 
@@ -358,26 +357,25 @@ async def trigger_webhook_event(
 @router.get("/list/{workspace_id}", response_model=IntegrationListResponse)
 async def list_integrations(
     workspace_id: str,
-    integration_type: Optional[str] = None,
-    status: Optional[str] = None,
+    integration_type: str | None = None,
+    status: str | None = None,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """List all integrations for workspace"""
-    
+    """List all integrations for workspace."""
     query = db.query(Integration).filter(
-        Integration.workspace_id == workspace_id
+        Integration.workspace_id == workspace_id,
     )
-    
+
     if integration_type:
         query = query.filter(Integration.type == integration_type)
-    
+
     if status:
         query = query.filter(Integration.status == status)
-    
+
     integrations = await db.execute(query)
     results = integrations.scalars().all()
-    
+
     return IntegrationListResponse(
         integrations=[
             {
@@ -386,11 +384,11 @@ async def list_integrations(
                 "name": i.name,
                 "status": i.status,
                 "created_at": i.created_at.isoformat(),
-                "last_sync_at": i.last_sync_at.isoformat() if i.last_sync_at else None
+                "last_sync_at": i.last_sync_at.isoformat() if i.last_sync_at else None,
             }
             for i in results
         ],
-        total=len(results)
+        total=len(results),
     )
 
 
@@ -398,24 +396,23 @@ async def list_integrations(
 async def delete_integration(
     integration_id: str,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Delete an integration"""
-    
+    """Delete an integration."""
     result = await db.execute(
-        db.query(Integration).filter(Integration.id == integration_id)
+        db.query(Integration).filter(Integration.id == integration_id),
     )
     integration = result.scalar_one_or_none()
-    
+
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
-    
+
     # TODO: Verify user has permission to delete
-    
+
     integration.status = IntegrationStatus.INACTIVE
     integration.is_active = False
     await db.commit()
-    
+
     return {"message": "Integration deleted", "id": integration_id}
 
 
@@ -424,26 +421,25 @@ async def toggle_integration(
     integration_id: str,
     enabled: bool,
     current_user: User = Depends(get_current_active_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
-    """Enable or disable an integration"""
-    
+    """Enable or disable an integration."""
     result = await db.execute(
-        db.query(Integration).filter(Integration.id == integration_id)
+        db.query(Integration).filter(Integration.id == integration_id),
     )
     integration = result.scalar_one_or_none()
-    
+
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
-    
+
     integration.is_active = enabled
     integration.status = IntegrationStatus.ACTIVE if enabled else IntegrationStatus.INACTIVE
     await db.commit()
-    
+
     return {
         "message": f"Integration {'enabled' if enabled else 'disabled'}",
         "id": integration_id,
-        "status": integration.status
+        "status": integration.status,
     }
 
 
@@ -451,44 +447,43 @@ async def toggle_integration(
 
 @router.get("/test/available")
 async def get_available_integrations():
-    """Get list of available integrations"""
-    
+    """Get list of available integrations."""
     integrations = [
         {
             "type": "zapier",
             "name": "Zapier",
             "description": "Connect to 5000+ apps",
             "features": ["triggers", "actions", "multi-step workflows"],
-            "setup_required": ["workspace_id"]
+            "setup_required": ["workspace_id"],
         },
         {
             "type": "slack",
             "name": "Slack",
             "description": "Real-time notifications and alerts",
             "features": ["notifications", "slash commands", "interactive messages"],
-            "setup_required": ["oauth"]
+            "setup_required": ["oauth"],
         },
         {
             "type": "salesforce",
             "name": "Salesforce",
             "description": "CRM synchronization",
             "features": ["contact sync", "campaign sync", "lead tracking"],
-            "setup_required": ["instance_url", "access_token"]
+            "setup_required": ["instance_url", "access_token"],
         },
         {
             "type": "hubspot",
             "name": "HubSpot",
             "description": "Marketing automation sync",
             "features": ["contact sync", "deal tracking", "email campaigns"],
-            "setup_required": ["api_key"]
+            "setup_required": ["api_key"],
         },
         {
             "type": "webhook",
             "name": "Custom Webhooks",
             "description": "Send events to any URL",
             "features": ["custom events", "HMAC signatures", "retry logic"],
-            "setup_required": ["url", "events"]
-        }
+            "setup_required": ["url", "events"],
+        },
     ]
-    
+
     return {"integrations": integrations}
