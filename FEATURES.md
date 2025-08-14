@@ -1,5 +1,7 @@
 # HODOS Marketing Platform - Complete Feature Documentation
 
+**Last Updated: January 2025**
+
 ## Table of Contents
 1. [Autonomous AI Agent System](#autonomous-ai-agent-system)
 2. [Platform Integrations](#platform-integrations)
@@ -15,7 +17,7 @@
 ## 🤖 Autonomous AI Agent System
 
 ### Overview
-The platform features 30+ specialized AI agents powered by CrewAI that work together autonomously to optimize marketing campaigns 24/7.
+The platform features 47 specialized AI agents powered by CrewAI that work together autonomously to optimize marketing campaigns 24/7.
 
 ### Agent Categories
 

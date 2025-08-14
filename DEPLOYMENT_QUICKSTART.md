@@ -1,5 +1,7 @@
 # HODOS Marketing Platform - Deployment Instructions
 
+**Last Updated: January 2025**
+
 ## Overview
 This document provides step-by-step instructions for deploying the HODOS Marketing Platform using Docker Compose.
 

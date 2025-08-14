@@ -1,5 +1,7 @@
 # Third-Party Software Notices
 
+**Last Updated: January 2025**
+
 This software incorporates components from third-party libraries that are distributed under their own licenses. The HODOS Marketing Platform itself is proprietary commercial software and is NOT open source.
 
 ## Important Legal Notice

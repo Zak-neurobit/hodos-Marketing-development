@@ -1,5 +1,7 @@
 # HODOS vs. The Competition - Setting New Industry Standards
 
+**Last Updated: January 2025**
+
 ## 🏆 Overall Platform Comparison
 
 | Feature Category | HODOS | HubSpot | Salesforce | Mailchimp | SEMrush | Hootsuite |

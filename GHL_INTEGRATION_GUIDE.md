@@ -1,5 +1,7 @@
 # GoHighLevel (GHL) Integration Guide - HODOS Marketing Platform
 
+**Last Updated: January 2025**
+
 <div align="center">
   <img src="assets/logos/hodos-logo-transparent.png" alt="HODOS Marketing" width="200"/>
   

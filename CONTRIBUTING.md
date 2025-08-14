@@ -1,5 +1,7 @@
 # HODOS Marketing Platform - Development Guidelines
 
+**Last Updated: January 2025**
+
 ## Important Notice
 
 HODOS Marketing Platform is **proprietary commercial software**. This is NOT an open source project. 

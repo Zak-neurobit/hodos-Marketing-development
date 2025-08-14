@@ -43,7 +43,7 @@ The HODOS Marketing Platform API provides programmatic access to all platform fe
 
 ### API Statistics
 - **Total Routers**: 57
-- **Total Endpoints**: 800+
+- **Total Endpoints**: 719
 - **WebSocket Connections**: 5 different types
 - **Supported Platforms**: 15+ marketing platforms
 - **AI Models**: GPT-4 Turbo, DALL-E 3, Custom ML models

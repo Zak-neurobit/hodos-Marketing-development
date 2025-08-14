@@ -1,5 +1,7 @@
 # Security Policy - HODOS Marketing Platform
 
+**Last Updated: January 2025**
+
 ## Important Notice
 
 HODOS Marketing Platform is **proprietary commercial software**. This security policy applies to licensed customers and authorized security researchers only.

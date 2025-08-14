@@ -1,5 +1,7 @@
 # HODOS Marketing Platform - Changelog
 
+**Last Updated: January 2025**
+
 All notable changes to the HODOS Marketing Platform are documented in this file.
 
 ## [2.1.0] - 2025-01-10
@@ -60,7 +62,7 @@ All notable changes to the HODOS Marketing Platform are documented in this file.
 - **LinkedIn Ads API** - B2B marketing with professional targeting, lead generation, and conversion tracking
 
 #### AI & Automation
-- **30+ CrewAI Agents** - Specialized autonomous agents for every marketing task
+- **47 CrewAI Agents** - Specialized autonomous agents for every marketing task
   - Chief Marketing Strategist
   - Creative Director & Copywriter
   - Performance Analysts
