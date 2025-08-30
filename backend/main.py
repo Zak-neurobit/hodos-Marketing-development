@@ -52,6 +52,7 @@ from api import (
     usage_analytics,
     usage_billing,
     voice_commands,
+    voice_control,
     webhooks,
     white_label,
     workspaces,
@@ -298,6 +299,9 @@ app.include_router(transparency.router, tags=["transparency"])
 
 # Voice commands endpoints
 app.include_router(voice_commands.router, tags=["voice-commands"])
+
+# Enhanced Voice Control endpoints with Hey HODOS
+app.include_router(voice_control.router, tags=["voice-control"])
 
 # AR/VR preview endpoints
 app.include_router(ar_vr_preview.router, tags=["ar-vr-preview"])
