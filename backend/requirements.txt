@@ -1,40 +1,40 @@
 # Core Framework
-fastapi==0.115.2
-uvicorn[standard]==0.30.6
-pydantic==2.9.2
-pydantic-settings==2.6.1
-websockets==14.1
+fastapi==0.116.1
+uvicorn[standard]==0.35.0
+pydantic==2.11.7
+pydantic-settings==2.10.1
+websockets==15.0.1
 
 # Database
-sqlalchemy==2.0.36
-alembic==1.14.0
+sqlalchemy==2.0.43
+alembic==1.16.4
 asyncpg==0.30.0
 psycopg2-binary==2.9.10
 
 # Redis & Caching
-redis==5.2.0
+redis==6.4.0
 aiocache==0.12.3
 
 # Authentication & Security
-python-jose[cryptography]==3.3.0
+python-jose[cryptography]==3.5.0
 passlib[bcrypt]==1.7.4
-python-multipart==0.0.18
-cryptography==43.0.3
+python-multipart==0.0.20
+cryptography==45.0.6
 pyotp==2.9.0
-qrcode==7.4.2
-email-validator==2.1.0.post1
+qrcode==8.2
+email-validator==2.2.0
 
 # AI & ML
-openai==1.68.2
-langchain==0.3.13
-langchain-openai==0.2.10
-tiktoken==0.8.0
-numpy==1.26.4
-pandas==2.2.3
-scikit-learn==1.5.2
-prophet==1.1.5
-joblib==1.3.2
-matplotlib==3.8.2
+openai==1.101.0
+langchain==0.3.27
+langchain-openai==0.3.31
+tiktoken==0.11.0
+numpy==2.0.2
+pandas==2.3.2
+scikit-learn==1.6.1
+prophet==1.1.7
+joblib==1.5.1
+matplotlib==3.9.4
 
 # AI Agents & Monitoring
 crewai==0.157.0
@@ -43,49 +43,49 @@ gradio==5.9.1
 gradio-client==1.5.2
 
 # Task Queue
-celery==5.4.0
-kombu==5.4.2
+celery==5.5.3
+kombu==5.5.4
 flower==2.0.1
 
 # API Integrations
-httpx==0.28.0
-aiohttp==3.11.10
-requests==2.32.3
+httpx==0.28.1
+aiohttp==3.12.15
+requests==2.32.5
 
 # Image & Media Processing
-pillow==11.0.0
-opencv-python==4.10.0.84
+pillow==11.3.0
+opencv-python==4.12.0.88
 
 # Platform SDKs
-facebook-business==18.0.3
+facebook-business==23.0.1
 google-ads==28.0.0
 # tiktok-business-api==0.0.3  # Temporarily disabled - not compatible
 
 # Email Services
-sendgrid==6.11.0
-boto3==1.35.80
+sendgrid==6.12.4
+boto3==1.40.16
 
 # Monitoring & Logging
-sentry-sdk[fastapi]==2.0.1
-prometheus-client==0.22.0
-psutil==6.1.0
+sentry-sdk[fastapi]==2.35.0
+prometheus-client==0.22.1
+psutil==7.0.0
 
 # Utilities
-python-dotenv==1.0.0
-click==8.1.7
-rich==13.7.0
-loguru==0.7.2
+python-dotenv==1.1.1
+click==8.1.8
+rich==14.1.0
+loguru==0.7.3
 
 # Testing
-pytest==8.3.4
-pytest-asyncio==0.24.0
-pytest-cov==6.0.0
+pytest==8.4.1
+pytest-asyncio==1.1.0
+pytest-cov==6.2.1
 pytest-httpx==0.35.0
-factory-boy==3.3.0
-aiosqlite==0.20.0
+factory-boy==3.3.3
+aiosqlite==0.21.0
 
 # Development
-black==23.11.0
-flake8==6.1.0
-mypy==1.7.1
-pre-commit==3.5.0
+black==25.1.0
+flake8==7.3.0
+mypy==1.17.1
+pre-commit==4.3.0
