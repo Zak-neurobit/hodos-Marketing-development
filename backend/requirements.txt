@@ -37,8 +37,10 @@ joblib==1.5.1
 matplotlib==3.9.4
 
 # AI Agents & Monitoring
-crewai==0.157.0
-crewai-tools==0.17.0
+langgraph==0.2.61
+langgraph-checkpoint==2.0.9
+langgraph-sdk==0.1.45
+langsmith==0.2.7
 gradio==5.9.1
 gradio-client==1.5.2
 

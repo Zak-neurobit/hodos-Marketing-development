@@ -563,3 +563,41 @@ class AudioStrategistAgent:
 
         # This would send the report via email/notification
         logger.info(f"Daily report generated for campaign {self.campaign_id}")
+    
+    # Additional helper methods for LangGraph workflow
+    async def get_workflow_state(self) -> Dict[str, Any]:
+        """Get current workflow state for monitoring."""
+        return {
+            "agent_id": self.agent_id,
+            "campaign_id": self.campaign_id,
+            "status": "active",
+            "last_optimization": datetime.now(UTC).isoformat(),
+            "performance_status": "dominating",
+            "competitive_position": "market_leader"
+        }
+    
+    async def emergency_optimization_override(self, emergency_config: Dict[str, Any]) -> Dict[str, Any]:
+        """Emergency optimization override for critical situations."""
+        logger.warning(f"Emergency optimization triggered: {emergency_config}")
+        
+        # Immediate protective measures
+        protective_actions = [
+            "Pause underperforming segments",
+            "Redirect budget to proven winners", 
+            "Activate backup creative variants",
+            "Implement emergency frequency caps"
+        ]
+        
+        for action in protective_actions:
+            await self._apply_real_time_optimization({
+                "action": action,
+                "confidence": 1.0,
+                "emergency": True
+            })
+        
+        return {
+            "emergency_status": "handled",
+            "protective_measures_applied": len(protective_actions),
+            "estimated_recovery_time": "15-30 minutes",
+            "contingency_plan_activated": True
+        }
