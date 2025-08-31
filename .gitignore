@@ -73,6 +73,23 @@ coverage.xml
 /build
 /dist
 
+# Next.js build files
+frontend/.next/
+frontend/out/
+frontend/.next/static/
+frontend/.next/cache/
+frontend/.next/server/
+frontend/.next/trace
+frontend/.next/BUILD_ID
+frontend/.next/export-marker.json
+frontend/.next/images-manifest.json
+frontend/.next/next-minimal-server.js.nft.json
+frontend/.next/next-server.js.nft.json
+frontend/.next/required-server-files.json
+frontend/.next/standalone/
+frontend/.next/types/
+frontend/.next/diagnostics/
+
 # Misc
 .DS_Store
 .DS_Store?

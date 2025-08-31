@@ -227,7 +227,7 @@ async def run_examples():
     print("🎉 All examples completed!")
     print("📚 The distributed execution system is ready for production use.")
     print("🔗 Integration points:")
-    print("   - Import: from backend.core.distributed_execution import submit_distributed_task")
+    print("   - Import: from core.distributed_execution import submit_distributed_task")
     print("   - Submit: task_id = await submit_distributed_task('agent_type', payload)")
     print("   - Monitor: status = await get_task_result(task_id)")
     print("   - Health: health = await get_system_health()")

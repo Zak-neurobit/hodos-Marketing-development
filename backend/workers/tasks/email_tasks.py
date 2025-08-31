@@ -8,12 +8,12 @@ from typing import Any
 from celery import Task, shared_task
 from celery.exceptions import Retry
 
-from backend.core.database import get_async_db
-from backend.core.logging import logger
-from backend.models.campaign import Campaign
-from backend.models.user import User
-from backend.models.workspace import Workspace
-from backend.services.email_service import EmailService
+from core.database import get_db
+from core.logging import logger
+from models.campaign import Campaign
+from models.user import User
+from models.workspace import Workspace
+from services.email_service import EmailService
 
 
 class EmailTask(Task):
@@ -39,7 +39,7 @@ async def send_single_email(
     campaign_id: str | None = None,
 ):
     """Send a single email."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         email_service = EmailService(db)
 
         result = await email_service.send_email(
@@ -76,7 +76,7 @@ async def send_batch_emails(
     campaign_id: str | None = None,
 ):
     """Send batch emails with personalization."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         email_service = EmailService(db)
 
         results = []
@@ -115,7 +115,7 @@ async def send_batch_emails(
 @shared_task(name="email.send.welcome")
 async def send_welcome_email_task(user_id: str):
     """Send welcome email to new user."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get user
         user = await db.get(User, user_id)
         if not user:
@@ -135,7 +135,7 @@ async def send_welcome_email_task(user_id: str):
 @shared_task(name="email.send.password_reset")
 async def send_password_reset_email_task(user_id: str, reset_token: str):
     """Send password reset email."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get user
         user = await db.get(User, user_id)
         if not user:
@@ -160,7 +160,7 @@ async def send_campaign_report_task(
     recipients: list[str],
 ):
     """Send campaign performance report."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get workspace and campaign
         workspace = await db.get(Workspace, workspace_id)
         campaign = await db.get(Campaign, campaign_id)
@@ -192,7 +192,7 @@ async def send_ai_content_ready_task(
     user_email: str,
 ):
     """Send AI content ready notification."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get workspace
         workspace = await db.get(Workspace, workspace_id)
         if not workspace:
@@ -222,7 +222,7 @@ async def send_subscription_confirmation_task(
     next_billing_date: str,
 ):
     """Send subscription confirmation email."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get user
         user = await db.get(User, user_id)
         if not user:
@@ -256,7 +256,7 @@ async def send_team_invitation_task(
     invitation_token: str,
 ):
     """Send team invitation email."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # Get workspace and inviter
         workspace = await db.get(Workspace, workspace_id)
         inviter = await db.get(User, inviter_id)
@@ -284,7 +284,7 @@ async def send_team_invitation_task(
 @shared_task(name="email.send.daily_digest")
 async def send_daily_digest():
     """Send daily digest emails to all active users."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # This would query active users and send personalized digests
         logger.info("Sending daily digest emails...")
 
@@ -299,7 +299,7 @@ async def send_daily_digest():
 @shared_task(name="email.send.weekly_report")
 async def send_weekly_reports():
     """Send weekly performance reports."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # This would generate and send weekly reports
         logger.info("Sending weekly performance reports...")
 
@@ -314,7 +314,7 @@ async def send_weekly_reports():
 @shared_task(name="email.cleanup.bounces")
 async def cleanup_email_bounces():
     """Process email bounces and update records."""
-    async with get_async_db() as db:
+    async with get_db() as db:
         # This would process bounce notifications from email providers
         logger.info("Processing email bounces...")
 

@@ -1,6 +1,13 @@
 """CrewAI Agents Tests
 Test suite for all CrewAI agent implementations.
 """
+"""
+MIGRATION NOTE: This file has been automatically migrated from CrewAI to LangGraph.
+Some manual adjustments may be needed for Task definitions and workflow orchestration.
+Please review and test the changes.
+"""
+
+
 
 from datetime import datetime
 from unittest.mock import Mock, patch
@@ -108,7 +115,7 @@ class TestMarketingCrew:
     @pytest.mark.asyncio
     async def test_crew_setup(self, db_session: AsyncSession):
         """Test marketing crew setup."""
-        crew = MarketingCrew()
+        crew = MarketingAgentOrchestrator()
 
         # Check all required agents exist
         assert crew.content_strategist is not None
@@ -126,7 +133,7 @@ class TestMarketingCrew:
         db_session: AsyncSession,
     ):
         """Test campaign creation with crew."""
-        crew = MarketingCrew()
+        crew = MarketingAgentOrchestrator()
 
         mock_crew_instance = Mock()
         mock_crew_instance.kickoff.return_value = {

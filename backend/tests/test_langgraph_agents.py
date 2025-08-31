@@ -9,18 +9,18 @@ from unittest.mock import Mock, AsyncMock, patch
 from datetime import datetime, UTC
 import json
 
-from backend.core.langgraph_base import BaseAgent, AgentOrchestrator, MarketingAgent
-from backend.core.ultimate_orchestrator import (
+from core.langgraph_base import BaseAgent, AgentOrchestrator, MarketingAgent
+from core.ultimate_orchestrator import (
     UltimateOrchestrator,
     Task,
     TaskPriority,
     CollaborationPattern,
     AgentCapability
 )
-from backend.agents.marketing_crew import MarketingCrew
-from backend.agents.autonomous_marketing_system import AutonomousMarketingSystem
-from backend.core.realtime_monitor import RealtimeMonitor, AgentMetrics
-from backend.core.agent_analytics import AgentAnalytics, AgentPerformanceProfile
+from agents.marketing_crew import MarketingCrew
+from agents.autonomous_marketing_system import AutonomousMarketingSystem
+from core.realtime_monitor import RealtimeMonitor, AgentMetrics
+from core.agent_analytics import AgentAnalytics, AgentPerformanceProfile
 
 
 class TestBaseAgent:
@@ -457,7 +457,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     async def test_end_to_end_campaign(self):
         """Test complete campaign flow"""
-        from backend.services.langgraph_service import LangGraphAgentService
+        from services.langgraph_service import LangGraphAgentService
         
         with patch('backend.services.langgraph_service.ChatOpenAI'):
             service = LangGraphAgentService()
@@ -495,7 +495,7 @@ class TestIntegration:
     @pytest.mark.asyncio
     async def test_multi_agent_collaboration(self):
         """Test multiple agents working together"""
-        from backend.services.langgraph_service import LangGraphAgentService
+        from services.langgraph_service import LangGraphAgentService
         
         with patch('backend.services.langgraph_service.ChatOpenAI'):
             service = LangGraphAgentService()

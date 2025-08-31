@@ -17,6 +17,15 @@ module.exports = {
     },
     extend: {
       colors: {
+        // HODOS Brand Colors
+        'hodos-navy': '#0A1628',
+        'hodos-navy-light': '#1A2638',
+        'hodos-gold': '#D4AF37',
+        'hodos-gold-light': '#E4BF47',
+        'hodos-gold-dark': '#C49F27',
+        'hodos-gray': '#8892B0',
+        'hodos-white': '#FFFFFF',
+        // Existing shadcn colors
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
