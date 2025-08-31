@@ -16,7 +16,7 @@ from models.landing_pages import (
     LandingPage,
     PageType,
 )
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 
 
 class LandingPageService:

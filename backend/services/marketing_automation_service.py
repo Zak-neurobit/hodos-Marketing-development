@@ -31,7 +31,7 @@ from models.marketing_automation import (
     WorkflowStatus,
     WorkflowTrigger,
 )
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 from services.email_service import EmailService
 from services.messaging_service import MessagingService
 

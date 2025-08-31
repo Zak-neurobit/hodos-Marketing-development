@@ -45,7 +45,7 @@ from contextlib import asynccontextmanager
 import weakref
 
 from langgraph.graph import StateGraph, END
-from langgraph.checkpoint import MemorySaver
+from langgraph.checkpoint.memory import MemorySaver
 from langchain_core.messages import AIMessage, HumanMessage, BaseMessage
 from langchain_openai import ChatOpenAI
 from langchain_core.tools import Tool
@@ -54,7 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import operator
 from typing import Annotated
 
-from backend.core.langgraph_base import AgentOrchestrator, BaseAgent, MarketingAgent, AgentState
+from core.langgraph_base import AgentOrchestrator, BaseAgent, MarketingAgent, AgentState
 from core.config_secure import settings
 
 logger = logging.getLogger(__name__)
@@ -355,7 +355,7 @@ class UltimateOrchestrator:
         
         # Discover agents from the marketing system
         try:
-            from backend.agents.autonomous_marketing_system import get_autonomous_system
+            from agents.autonomous_marketing_system import get_autonomous_system
             
             # This would be extended to scan for available agents
             marketing_agents = [

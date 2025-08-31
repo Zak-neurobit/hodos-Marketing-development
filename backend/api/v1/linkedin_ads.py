@@ -5,15 +5,15 @@ Manage LinkedIn advertising campaigns for B2B marketing.
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from backend.core.auth import get_current_user
-from backend.core.database import get_async_db
-from backend.core.monitoring import monitor_endpoint
-from backend.models.campaign import Campaign
-from backend.models.platform_integration import PlatformIntegration
-from backend.models.user import User
-from backend.models.workspace import Workspace
-from backend.schemas.campaign import CampaignCreate
-from backend.services.linkedin_ads_service import LinkedInAdsService
+from core.auth import get_current_user
+from core.database import get_db
+from core.monitoring import monitor_endpoint
+from models.campaign import Campaign
+from models.platform_integration import PlatformIntegration
+from models.user import User
+from models.workspace import Workspace
+from schemas.campaign import CampaignCreate
+from services.linkedin_ads_service import LinkedInAdsService
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,7 +27,7 @@ async def get_linkedin_auth_url(
     workspace_id: str,
     redirect_uri: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Generate LinkedIn OAuth authorization URL."""
     # Verify workspace ownership
@@ -60,7 +60,7 @@ async def handle_linkedin_callback(
     state: str,
     redirect_uri: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Handle LinkedIn OAuth callback."""
     # Verify workspace ownership
@@ -111,7 +111,7 @@ async def handle_linkedin_callback(
 async def get_linkedin_accounts(
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get connected LinkedIn ad accounts."""
     # Verify workspace ownership
@@ -165,7 +165,7 @@ async def create_linkedin_campaign(
     account_id: str,
     campaign: CampaignCreate,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create LinkedIn advertising campaign."""
     # Verify workspace ownership
@@ -228,7 +228,7 @@ async def create_campaign_group(
     account_id: str,
     group_data: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create campaign group for organization."""
     # Verify workspace ownership
@@ -270,7 +270,7 @@ async def create_creative(
     account_id: str,
     creative_data: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create ad creative."""
     # Verify workspace ownership
@@ -312,7 +312,7 @@ async def create_ad(
     creative_id: str,
     targeting: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create sponsored content ad."""
     # Get campaign to verify ownership
@@ -360,7 +360,7 @@ async def get_campaign_metrics(
     date_start: datetime | None = Query(None),
     date_end: datetime | None = Query(None),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get LinkedIn campaign performance metrics."""
     # Get campaign
@@ -421,7 +421,7 @@ async def update_campaign_status(
     campaign_id: str,
     status: str = Body(..., embed=True),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Update LinkedIn campaign status."""
     if status not in ["active", "paused"]:
@@ -474,7 +474,7 @@ async def get_targeting_facets(
     facet_type: str,
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get available targeting facets (industries, job functions, etc.)."""
     valid_facets = [
@@ -524,7 +524,7 @@ async def get_audience_insights(
     workspace_id: str,
     targeting_criteria: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get audience size and insights for targeting criteria."""
     # Verify workspace ownership
@@ -565,7 +565,7 @@ async def create_conversion(
     account_id: str,
     conversion_data: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create conversion tracking."""
     # Verify workspace ownership

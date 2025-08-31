@@ -4,22 +4,23 @@ Provides unified access to all marketing agents with the ULTIMATE orchestration
 """
 
 from typing import Dict, List, Any, Optional
-from backend.core.ultimate_orchestrator import (
+from core.ultimate_orchestrator import (
     UltimateOrchestrator,
     Task,
     TaskPriority,
     CollaborationPattern,
     AgentCapability
 )
-from backend.agents.marketing_crew import MarketingCrew
-from backend.agents.autonomous_marketing_system import AutonomousMarketingSystem
-from backend.agents.youtube_ads_agent import YouTubeMarketingOrchestrator
-from backend.agents.ghl_automation_agent import GHLAutomationOrchestrator
-from backend.agents.ghl_email_agent import GHLEmailAutomationOrchestrator
-from backend.agents.audio_strategist_agent import AudioStrategistAgent
-from backend.agents.refund_specialist_agent import RefundSpecialistAgent
-from backend.agents.retargeting_strategist_agent import RetargetingStrategistAgent
-from backend.agents.lsa_monitoring_agent import LSAMonitoringAgent
+from agents.marketing_crew import MarketingCrew
+from agents.autonomous_marketing_system import AutonomousMarketingSystem
+from agents.youtube_ads_agent import YouTubeMarketingOrchestrator
+# from agents.ghl_automation_agent import GHLAutomationOrchestrator
+# from agents.ghl_email_agent import GHLEmailAutomationOrchestrator
+# TODO: Fix circular imports with GHL agents
+from agents.audio_strategist_agent import AudioStrategistAgent
+from agents.refund_specialist_agent import RefundSpecialistAgent
+from agents.retargeting_strategist_agent import RetargetingStrategistAgent
+from agents.lsa_monitoring_agent import LSAMonitoringAgent
 import logging
 from datetime import datetime, UTC
 
@@ -34,14 +35,14 @@ class LangGraphAgentService:
     
     def __init__(self):
         """Initialize the ultimate agent service."""
-        self.orchestrator = UltimateOrchestrator()
-        self.autonomous_system = AutonomousMarketingSystem()
+        self.orchestrator = UltimateOrchestrator(db=None)
+        self.autonomous_system = AutonomousMarketingSystem(db=None)
         self.marketing_crew = MarketingCrew()
         
         # Platform-specific orchestrators
-        self.youtube_orchestrator = YouTubeMarketingOrchestrator()
-        self.ghl_automation = GHLAutomationOrchestrator()
-        self.ghl_email = GHLEmailAutomationOrchestrator()
+        self.youtube_orchestrator = YouTubeMarketingOrchestrator(db=None)
+        self.ghl_automation = GHLAutomationOrchestrator(db=None)
+        self.ghl_email = GHLEmailAutomationOrchestrator(db=None)
         
         # Specialist agents
         self.audio_agent = AudioStrategistAgent()

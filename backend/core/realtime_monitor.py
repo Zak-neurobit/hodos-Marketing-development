@@ -14,7 +14,7 @@ from websockets.server import WebSocketServerProtocol
 import logging
 from collections import defaultdict, deque
 import numpy as np
-from backend.core.langgraph_base import AgentState
+from core.langgraph_base import AgentState
 
 logger = logging.getLogger(__name__)
 

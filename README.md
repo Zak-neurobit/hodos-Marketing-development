@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/logos/hodos-logo-transparent.png" alt="HODOS Marketing Logo" width="300"/>
+  <img src="/Users/williamvasquez/Downloads/HODOS_MARKETING_LOGO.PNG" alt="HODOS Marketing Logo" width="300"/>
   
   # HODOS Marketing
   ### Revolutionary AI Marketing Platform That Dominates Every Channel
@@ -14,19 +14,19 @@
 
 ## 🚀 Overview
 
-HODOS Marketing is the most advanced AI-powered marketing platform ever built, featuring **47 specialized AI agents** powered by CrewAI that work autonomously to optimize your marketing 24/7. Built with production-ready integrations for all major advertising platforms.
+HODOS Marketing is the most advanced AI-powered marketing platform ever built, featuring **48 specialized AI agents** powered by LangGraph that work autonomously to optimize your marketing 24/7. Built with production-ready integrations for all major advertising platforms.
 
 ### 🏆 Why HODOS Dominates
-- **47 Autonomous AI Agents**: Specialized agents for every marketing task
+- **48 Autonomous AI Agents**: Specialized agents for every marketing task
 - **719 API Endpoints**: Comprehensive API for every marketing operation
 - **Real Platform Integrations**: Facebook, Google, TikTok, LinkedIn, YouTube, GoHighLevel APIs
-- **AI-First Architecture**: OpenAI GPT-4 Turbo, DALL-E 3, and CrewAI at its core
+- **AI-First Architecture**: OpenAI GPT-4 Turbo, DALL-E 3, and LangGraph at its core
 - **Production Ready**: Stripe billing, AWS S3, Celery background jobs
 - **Enterprise Security**: JWT auth, bcrypt encryption, multi-strategy rate limiting
 
 ## 🔥 Implemented Features (Production Ready)
 
-### 1. 🤖 Autonomous AI Agent System (47 Specialized Agents)
+### 1. 🤖 Autonomous AI Agent System (48 Specialized Agents)
 
 #### Strategic Command Crew (4 agents)
 - **Chief Marketing Strategist**: 20+ years experience AI that develops comprehensive strategies
@@ -306,7 +306,7 @@ Alembic - Database migrations
 ```
 OpenAI GPT-4 Turbo - Content generation
 DALL-E 3 - Image generation
-CrewAI 1.4.30 - Agent orchestration
+LangGraph 0.2.61 - Agent orchestration with visual debugging
 LangChain 0.3.20 - LLM framework
 Instructor 1.8.0 - Structured output
 ```

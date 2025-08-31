@@ -200,7 +200,7 @@ __all__ = [
     "UsageRecord",
     "User",
     "UserRole",
-    "VoiceInteraction",
+    # "VoiceInteraction",  # TODO: Missing from audio_advertising.py
     "VoiceProfile",
     "VoiceSearchOptimization",
     "VoiceStyle",

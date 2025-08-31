@@ -12,11 +12,11 @@ from fastapi import Depends, WebSocket, status
 from fastapi.security import HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.auth import decode_token
-from backend.core.config import settings
-from backend.core.database import get_async_db
-from backend.core.logging import logger
-from backend.models.user import User
+from core.auth import decode_token
+from core.config import settings
+from core.database import get_db
+from core.logging import logger
+from models.user import User
 
 
 class ConnectionManager:
@@ -224,7 +224,7 @@ class WebSocketAuth:
     async def __call__(
         self,
         websocket: WebSocket,
-        db: AsyncSession = Depends(get_async_db),
+        db: AsyncSession = Depends(get_db),
     ) -> User | None:
         # Try to get token from query params first
         token = websocket.query_params.get("token")

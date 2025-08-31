@@ -412,5 +412,5 @@ if __name__ == "__main__":
         print("\nUsage:")
         print("  python -m backend.core.security --generate-all")
         print("\nOr use in Python:")
-        print("  from backend.core.security import SecretGenerator")
+        print("  from core.security import SecretGenerator")
         print("  secret = SecretGenerator.generate_secret_key()")

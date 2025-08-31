@@ -20,9 +20,9 @@ from openai import AsyncOpenAI
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.config import settings
-from ..core.monitoring import capture_exception, increment_counter
-from ..models.ghl_integration import (
+from core.config import settings
+from core.monitoring import capture_exception, increment_counter
+from models.ghl_integration import (
     CampaignStatus,
     GHLCampaign,
     GHLContact,
@@ -32,7 +32,7 @@ from ..models.ghl_integration import (
     GHLWorkflow,
     MessageStatus,
 )
-from ..services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 
 
 class GHLService:

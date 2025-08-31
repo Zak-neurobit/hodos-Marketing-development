@@ -6,11 +6,11 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.core.database import get_async_db
-from backend.core.logging import logger
-from backend.core.websocket import MessageType, WebSocketAuth, WebSocketService, manager
-from backend.models.user import User
-from backend.models.workspace import WorkspaceMember
+from core.database import get_db
+from core.logging import logger
+from core.websocket import MessageType, WebSocketAuth, WebSocketService, manager
+from models.user import User
+from models.workspace import WorkspaceMember
 from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,7 +25,7 @@ async def websocket_endpoint(
     websocket: WebSocket,
     token: str | None = Query(None),
     workspace_id: str | None = Query(None),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Main WebSocket endpoint for real-time updates.
 
@@ -102,7 +102,7 @@ async def send_initial_data(
     # If workspace specified, send workspace data
     if workspace_id:
         # Get active campaigns count
-        from backend.models.campaign import Campaign
+        from models.campaign import Campaign
         active_campaigns = await db.query(Campaign).filter(
             Campaign.workspace_id == workspace_id,
             Campaign.status == "active",
@@ -195,7 +195,7 @@ async def subscribe_to_campaign(
     db: AsyncSession,
 ):
     """Subscribe to campaign updates."""
-    from backend.models.campaign import Campaign
+    from models.campaign import Campaign
 
     # Verify campaign access
     campaign = await db.get(Campaign, campaign_id)

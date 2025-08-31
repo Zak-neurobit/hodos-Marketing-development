@@ -10,9 +10,20 @@ from enum import Enum
 from typing import Any
 
 import httpx
-import whisper
 from loguru import logger
-from pydub import AudioSegment
+
+# Optional audio dependencies
+try:
+    import whisper
+    WHISPER_AVAILABLE = True
+except ImportError:
+    WHISPER_AVAILABLE = False
+    
+try:
+    from pydub import AudioSegment
+    PYDUB_AVAILABLE = True
+except ImportError:
+    PYDUB_AVAILABLE = False
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,7 +35,7 @@ from models.lsa import (
     LSAPracticeArea,
     LSARefundRequest,
 )
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 from services.notification_service import NotificationService
 
 

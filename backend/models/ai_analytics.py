@@ -22,6 +22,25 @@ from sqlalchemy.orm import relationship
 from core.database import Base
 
 
+class ActionStatus(str, Enum):
+    """Status of insight actions."""
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class InsightType(str, Enum):
+    """Types of AI insights."""
+    TREND = "trend"
+    ANOMALY = "anomaly"
+    OPPORTUNITY = "opportunity"
+    WARNING = "warning"
+    OPTIMIZATION = "optimization"
+    PREDICTION = "prediction"
+
+
 class PredictionType(str, Enum):
     """Types of predictions."""
 
@@ -193,6 +212,13 @@ class AIInsight(Base):
     confidence_score = Column(Float)
     relevance_score = Column(Float)
     priority_score = Column(Float)
+    impact_score = Column(Float)
+
+    # Data and insights
+    data = Column(JSON)
+
+    # Action status
+    action_status = Column(String(20), default=ActionStatus.PENDING)
 
     # User interaction
     is_read = Column(Boolean, default=False)

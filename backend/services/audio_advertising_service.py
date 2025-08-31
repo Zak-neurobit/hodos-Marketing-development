@@ -11,17 +11,31 @@ from typing import Any
 
 import aiohttp
 import boto3
-from elevenlabs import ElevenLabs, Voice, VoiceSettings
 from loguru import logger
+
+# Optional imports for voice providers
+try:
+    from elevenlabs import ElevenLabs, Voice, VoiceSettings
+    ELEVENLABS_AVAILABLE = True
+except ImportError:
+    ELEVENLABS_AVAILABLE = False
+    logger.warning("ElevenLabs not installed - voice synthesis features will be limited")
+
+try:
+    from pydub import AudioSegment
+    from pydub.effects import compress_dynamic_range, normalize
+    PYDUB_AVAILABLE = True
+except ImportError:
+    PYDUB_AVAILABLE = False
+    logger.warning("PyDub not installed - audio processing features will be limited")
+
 from openai import AsyncOpenAI
-from pydub import AudioSegment
-from pydub.effects import compress_dynamic_range, normalize
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agents.audio_strategist_agent import AudioStrategistAgent
 from core.config import settings
-from ml.models.audio_optimization import AudioOptimizationModel
+# Removed circular import - AudioStrategistAgent will be imported when needed
+# from ml.models.audio_optimization import AudioOptimizationModel  # Optional ML model
 from models.audio_advertising import (
     AudioAnalytics,
     AudioCampaign,
@@ -31,12 +45,14 @@ from models.audio_advertising import (
     AudioPlatform,
     PodcastAdInsertion,
     SmartSpeakerCampaign,
-    VoiceInteraction,
+    # VoiceInteraction,  # TODO: Missing from audio_advertising.py
     VoiceSearchOptimization,
     VoiceStyle,
 )
-from services.ai_content_service import AIContentService
-from services.realtime_service import RealtimeService
+# from services.ai_generator import AIContentGenerator as AIContentService  # TODO: Module doesn't exist
+from services.ai_generator import AIContentGenerator as AIContentService
+# from services.realtime_service import RealtimeService  # TODO: Module doesn't exist
+from services.realtime_analytics_service import RealTimeAnalyticsService as RealtimeService
 
 
 class AudioPlatformExtended(str, Enum):

@@ -857,7 +857,7 @@ if __name__ == "__main__":
             print("  python quantum_encryption.py --migration-assessment # Assess migration readiness")
             print("  python quantum_encryption.py --generate-keys     # Generate sample key pairs")
             print("\nOr use in Python:")
-            print("  from backend.core.quantum_encryption import encrypt_data, decrypt_data")
+            print("  from core.quantum_encryption import encrypt_data, decrypt_data")
             print("  encrypted = await encrypt_data('secret message')")
             print("  decrypted = await decrypt_data(encrypted)")
     

@@ -6,8 +6,8 @@ import asyncio
 from datetime import UTC, datetime
 from typing import Any
 
-from backend.core.logging import logger
-from backend.core.websocket import MessageType, WebSocketService
+from core.logging import logger
+from core.websocket import MessageType, WebSocketService
 
 
 class WebSocketHooks:
@@ -30,7 +30,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -72,7 +72,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -104,7 +104,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(alert_message, workspace_id)
 
         except Exception as e:
@@ -131,7 +131,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -158,7 +158,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -190,7 +190,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -277,7 +277,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:
@@ -299,7 +299,7 @@ class WebSocketHooks:
                 "timestamp": datetime.now(UTC).isoformat(),
             }
 
-            from backend.core.websocket import manager
+            from core.websocket import manager
             await manager.send_workspace_message(message, workspace_id)
 
         except Exception as e:

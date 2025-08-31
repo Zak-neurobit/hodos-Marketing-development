@@ -27,10 +27,10 @@ class OpenAPIConfig:
 # HODOS Marketing Platform API
 
 ## Overview
-HODOS is an AI-powered marketing automation platform that combines CrewAI agents with advanced ML models to deliver comprehensive marketing solutions.
+HODOS is an AI-powered marketing automation platform that combines LangGraph agents with advanced ML models to deliver comprehensive marketing solutions.
 
 ## Key Features
-- 🤖 **AI-Powered Content Generation** - CrewAI agents for all content types
+- 🤖 **AI-Powered Content Generation** - LangGraph agents with visual debugging for all content types
 - 📊 **Predictive Analytics** - ML models for conversion, CTR, LTV, and churn prediction
 - 🎯 **Multi-Channel Campaigns** - Support for 15+ marketing channels
 - 🔄 **Marketing Automation** - Automated workflows with AI optimization

@@ -391,7 +391,7 @@ def demo_system_overview():
     
     print("\n🎯 Integration Example:")
     print("```python")
-    print("from backend.core.distributed_execution import submit_distributed_task")
+    print("from core.distributed_execution import submit_distributed_task")
     print("")
     print("# Submit task for global distribution")
     print("task_id = await submit_distributed_task(")

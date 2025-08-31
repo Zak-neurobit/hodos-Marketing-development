@@ -59,7 +59,7 @@ from api import (
 )
 from api.v1 import linkedin_ads, monitoring, tiktok_ads, websocket
 from api.v1.endpoints import ghl
-from core.config import settings
+from core.config_secure import settings
 from core.database import init_db
 from core.monitoring import init_monitoring
 from core.openapi import OpenAPIConfig

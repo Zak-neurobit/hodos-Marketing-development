@@ -62,7 +62,7 @@ All notable changes to the HODOS Marketing Platform are documented in this file.
 - **LinkedIn Ads API** - B2B marketing with professional targeting, lead generation, and conversion tracking
 
 #### AI & Automation
-- **47 CrewAI Agents** - Specialized autonomous agents for every marketing task
+- **47 LangGraph Agents** - Specialized autonomous agents for every marketing task with visual debugging
   - Chief Marketing Strategist
   - Creative Director & Copywriter
   - Performance Analysts

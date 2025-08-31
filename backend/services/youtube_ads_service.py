@@ -10,10 +10,10 @@ from google.ads.googleads.errors import GoogleAdsException
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..core.config import settings
-from ..models.ad_creative import AdCreative
-from ..models.campaign import Campaign, CampaignStatus, CampaignType
-from ..services.ai_content_service import AIContentService
+from core.config import settings
+# from models.ad_creative import AdCreative  # Model doesn't exist yet
+from models.campaign import Campaign, CampaignStatus
+from services.ai_generator import AIContentGenerator as AIContentService
 
 
 class YouTubeAdsService:
@@ -49,6 +49,11 @@ class YouTubeAdsService:
     def _init_google_ads_client(self) -> GoogleAdsClient:
         """Initialize Google Ads client with credentials."""
         try:
+            # Skip initialization if no real credentials
+            if not settings.GOOGLE_ADS_DEVELOPER_TOKEN:
+                logger.warning("Google Ads credentials not configured - using mock client")
+                return None
+                
             # Create credentials dict for Google Ads
             credentials = {
                 "developer_token": settings.GOOGLE_ADS_DEVELOPER_TOKEN,
@@ -56,6 +61,8 @@ class YouTubeAdsService:
                 "client_secret": settings.GOOGLE_CLIENT_SECRET,
                 "refresh_token": settings.GOOGLE_ADS_REFRESH_TOKEN,
                 "login_customer_id": settings.GOOGLE_ADS_LOGIN_CUSTOMER_ID,
+                "use_proto_plus": True,  # Required for Google Ads API
+                "token_uri": "https://oauth2.googleapis.com/token",  # Required OAuth endpoint
             }
 
             # Initialize client
@@ -63,7 +70,7 @@ class YouTubeAdsService:
 
         except Exception as e:
             logger.error(f"Failed to initialize Google Ads client: {e}")
-            raise
+            return None  # Return None instead of raising
 
     async def create_video_campaign(
         self,

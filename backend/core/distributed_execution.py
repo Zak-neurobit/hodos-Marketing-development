@@ -49,7 +49,7 @@ except ImportError:
 
 # Optional imports
 try:
-    from backend.core.config import settings
+    from core.config import settings
 except ImportError:
     # Create minimal settings for testing
     class MockSettings:
@@ -60,7 +60,7 @@ except ImportError:
     settings = MockSettings()
 
 try:
-    from backend.core.monitoring import monitor_operation
+    from core.monitoring import monitor_operation
 except ImportError:
     # Mock monitor_operation for testing
     from contextlib import contextmanager

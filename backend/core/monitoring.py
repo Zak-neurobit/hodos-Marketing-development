@@ -11,16 +11,43 @@ from datetime import UTC, datetime
 from functools import wraps
 from typing import Any
 
-import sentry_sdk
 from loguru import logger
-from prometheus_client import Counter, Gauge, Histogram, generate_latest
-from sentry_sdk.integrations.celery import CeleryIntegration
-from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.logging import LoggingIntegration
-from sentry_sdk.integrations.redis import RedisIntegration
-from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
 
-from backend.core.config import settings
+# Optional monitoring imports
+try:
+    import sentry_sdk
+    from sentry_sdk.integrations.celery import CeleryIntegration
+    from sentry_sdk.integrations.fastapi import FastApiIntegration
+    from sentry_sdk.integrations.logging import LoggingIntegration
+    from sentry_sdk.integrations.redis import RedisIntegration
+    from sentry_sdk.integrations.sqlalchemy import SqlalchemyIntegration
+    SENTRY_AVAILABLE = True
+except ImportError:
+    SENTRY_AVAILABLE = False
+    logger.warning("Sentry SDK not installed - error tracking will be limited")
+
+try:
+    from prometheus_client import Counter, Gauge, Histogram, generate_latest
+    PROMETHEUS_AVAILABLE = True
+except ImportError:
+    PROMETHEUS_AVAILABLE = False
+    logger.warning("Prometheus client not installed - metrics will be limited")
+    # Create dummy classes
+    class Counter:
+        def __init__(self, *args, **kwargs): pass
+        def inc(self, *args, **kwargs): pass
+        def labels(self, *args, **kwargs): return self
+    class Gauge:
+        def __init__(self, *args, **kwargs): pass
+        def set(self, *args, **kwargs): pass
+        def labels(self, *args, **kwargs): return self
+    class Histogram:
+        def __init__(self, *args, **kwargs): pass
+        def observe(self, *args, **kwargs): pass
+        def labels(self, *args, **kwargs): return self
+    def generate_latest(): return b""
+
+from core.config import settings
 
 # Metrics
 api_requests_total = Counter(
@@ -118,13 +145,17 @@ def configure_logging():
     # Sentry logging integration
     if settings.SENTRY_DSN:
         logger.add(
-            lambda msg: sentry_sdk.capture_message(msg, level="error"),
+            lambda msg: logger.error(msg) if not SENTRY_AVAILABLE else sentry_sdk.capture_message(msg, level="error"),
             level="ERROR",
         )
 
 
 def init_sentry():
     """Initialize Sentry error tracking."""
+    if not SENTRY_AVAILABLE:
+        logger.warning("Sentry not available - skipping initialization")
+        return
+    
     sentry_sdk.init(
         dsn=settings.SENTRY_DSN,
         environment=os.getenv("ENVIRONMENT", "development"),
@@ -147,7 +178,8 @@ def init_sentry():
     )
 
     # Set user context if available
-    sentry_sdk.set_context("app", {
+    if SENTRY_AVAILABLE:
+        sentry_sdk.set_context("app", {
         "name": "HODOS Marketing",
         "version": settings.VERSION,
         "environment": os.getenv("ENVIRONMENT", "development"),
@@ -253,39 +285,43 @@ def monitor_task(task_name: str):
         async def wrapper(*args, **kwargs):
             start_time = time.time()
 
-            with sentry_sdk.start_transaction(op="celery.task", name=task_name):
-                try:
+            try:
+                if SENTRY_AVAILABLE:
+                    with sentry_sdk.start_transaction(op="celery.task", name=task_name):
+                        result = await func(*args, **kwargs)
+                else:
                     result = await func(*args, **kwargs)
 
-                    # Log success
-                    logger.info(
-                        f"Task completed: {task_name}",
-                        extra={
-                            "task": task_name,
-                            "duration": time.time() - start_time,
-                            "status": "success",
-                        },
-                    )
+                # Log success
+                logger.info(
+                    f"Task completed: {task_name}",
+                    extra={
+                        "task": task_name,
+                        "duration": time.time() - start_time,
+                        "status": "success",
+                    },
+                )
 
-                    return result
+                return result
 
-                except Exception as e:
-                    # Log error
-                    logger.error(
-                        f"Task failed: {task_name}",
-                        extra={
-                            "task": task_name,
-                            "duration": time.time() - start_time,
-                            "status": "error",
-                            "error": str(e),
-                        },
-                    )
+            except Exception as e:
+                # Log error
+                logger.error(
+                    f"Task failed: {task_name}",
+                    extra={
+                        "task": task_name,
+                        "duration": time.time() - start_time,
+                        "status": "error",
+                        "error": str(e),
+                    },
+                )
 
-                    # Send to Sentry
+                # Send to Sentry
+                if SENTRY_AVAILABLE:
                     sentry_sdk.capture_exception(e)
-                    raise
-
-                finally:
+                raise
+            
+            finally:
                     # Update metrics
                     celery_task_duration.labels(
                         task_name=task_name,
@@ -301,7 +337,36 @@ def monitor_operation(operation: str, **extra):
     start_time = time.time()
 
     # Start Sentry transaction
-    with sentry_sdk.start_transaction(op=operation, name=operation):
+    if SENTRY_AVAILABLE:
+        with sentry_sdk.start_transaction(op=operation, name=operation):
+            try:
+                logger.info(f"Starting operation: {operation}", extra=extra)
+                yield
+
+                # Log success
+                logger.info(
+                    f"Operation completed: {operation}",
+                    extra={
+                        **extra,
+                        "duration": time.time() - start_time,
+                        "status": "success",
+                    },
+                )
+            except Exception as e:
+                # Log error
+                logger.error(
+                    f"Operation failed: {operation}",
+                    extra={
+                        **extra,
+                        "duration": time.time() - start_time,
+                        "status": "error",
+                        "error": str(e),
+                    },
+                )
+                # Send to Sentry
+                sentry_sdk.capture_exception(e)
+                raise
+    else:
         try:
             logger.info(f"Starting operation: {operation}", extra=extra)
             yield
@@ -315,7 +380,6 @@ def monitor_operation(operation: str, **extra):
                     "status": "success",
                 },
             )
-
         except Exception as e:
             # Log error
             logger.error(
@@ -329,7 +393,8 @@ def monitor_operation(operation: str, **extra):
             )
 
             # Send to Sentry
-            sentry_sdk.capture_exception(e)
+            if SENTRY_AVAILABLE:
+                sentry_sdk.capture_exception(e)
             raise
 
 
@@ -354,16 +419,33 @@ def log_campaign_event(
     )
 
     # Send to Sentry as breadcrumb
-    sentry_sdk.add_breadcrumb(
-        category="campaign",
-        message=event_type,
-        level="info",
-        data={
-            "campaign_id": campaign_id,
-            "workspace_id": workspace_id,
-            **extra,
-        },
-    )
+    if SENTRY_AVAILABLE:
+        sentry_sdk.add_breadcrumb(
+            category="campaign",
+            message=event_type,
+            level="info",
+            data={
+                "campaign_id": campaign_id,
+                "workspace_id": workspace_id,
+                **extra,
+            },
+        )
+
+
+def capture_exception(exc: Exception) -> None:
+    """Capture an exception for error tracking."""
+    logger.error(f"Exception captured: {exc}")
+    if SENTRY_AVAILABLE:
+        sentry_sdk.capture_exception(exc)
+
+
+def increment_counter(name: str, value: int = 1, **labels) -> None:
+    """Increment a metric counter."""
+    logger.debug(f"Incrementing counter {name} by {value} with labels {labels}")
+    # This would increment actual metrics if Prometheus is set up
+    if PROMETHEUS_AVAILABLE:
+        # You would use the actual counter here
+        pass
 
 
 def log_ai_generation(
@@ -410,15 +492,16 @@ def log_security_event(
     )
 
     # Send to Sentry
-    sentry_sdk.capture_message(
-        f"Security event: {event_type}",
-        level="warning",
-        extras={
-            "user_id": user_id,
-            "ip_address": ip_address,
-            **extra,
-        },
-    )
+    if SENTRY_AVAILABLE:
+        sentry_sdk.capture_message(
+            f"Security event: {event_type}",
+            level="warning",
+            extras={
+                "user_id": user_id,
+                "ip_address": ip_address,
+                **extra,
+            },
+        )
 
 
 def get_system_metrics() -> dict[str, Any]:
@@ -452,7 +535,7 @@ async def detailed_health_check() -> dict[str, Any]:
 
     # Check database
     try:
-        from backend.core.database import engine
+        from core.database import engine
         async with engine.connect() as conn:
             await conn.execute("SELECT 1")
         health_status["components"]["database"] = "healthy"
@@ -475,7 +558,7 @@ async def detailed_health_check() -> dict[str, Any]:
 
     # Check Celery
     try:
-        from backend.core.celery_app import celery_app
+        from core.celery_app import celery_app
         stats = celery_app.control.inspect().stats()
         if stats:
             health_status["components"]["celery"] = "healthy"

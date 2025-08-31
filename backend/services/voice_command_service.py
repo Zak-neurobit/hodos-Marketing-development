@@ -11,9 +11,25 @@ from enum import Enum
 from typing import Any
 
 import numpy as np
-import speech_recognition as sr
-import whisper
-from gtts import gTTS
+
+# Optional audio dependencies
+try:
+    import speech_recognition as sr
+    SPEECH_RECOGNITION_AVAILABLE = True
+except ImportError:
+    SPEECH_RECOGNITION_AVAILABLE = False
+
+try:
+    import whisper
+    WHISPER_AVAILABLE = True
+except ImportError:
+    WHISPER_AVAILABLE = False
+
+try:
+    from gtts import gTTS
+    GTTS_AVAILABLE = True
+except ImportError:
+    GTTS_AVAILABLE = False
 from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 

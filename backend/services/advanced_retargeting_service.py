@@ -21,7 +21,7 @@ from models.retargeting import (
     RetargetingAudience,
     RetargetingCampaign,
 )
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 from services.realtime_service import RealtimeService
 
 

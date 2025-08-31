@@ -25,7 +25,7 @@ from models.seo import (
     SEOProject,
     SiteAudit,
 )
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 
 
 class SEOService:

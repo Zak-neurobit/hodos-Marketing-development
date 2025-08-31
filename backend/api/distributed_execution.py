@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 
-from backend.core.distributed_execution import (
+from core.distributed_execution import (
     submit_distributed_task,
     get_task_result,
     get_system_health,
@@ -16,9 +16,9 @@ from backend.core.distributed_execution import (
     TaskPriority,
     RegionCode
 )
-from backend.core.monitoring import monitor_endpoint, logger
-from backend.core.permissions import require_permission
-from backend.models.user import User
+from core.monitoring import monitor_endpoint, logger
+from core.permissions import require_permission
+from models.user import User
 
 router = APIRouter(prefix="/distributed", tags=["Distributed Execution"])
 
@@ -168,7 +168,7 @@ async def cancel_task(
     **Required Permission:** `distributed:execute`
     """
     try:
-        from backend.core.distributed_execution import get_distributed_system
+        from core.distributed_execution import get_distributed_system
         
         system = await get_distributed_system()
         success = await system.cancel_task(task_id)
@@ -282,7 +282,7 @@ async def get_distributed_metrics(
     **Required Permission:** `distributed:read`
     """
     try:
-        from backend.core.distributed_execution import (
+        from core.distributed_execution import (
             distributed_tasks_total,
             agent_migrations_total,
             region_latency,

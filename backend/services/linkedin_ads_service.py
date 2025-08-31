@@ -10,11 +10,11 @@ import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from backend.core.config import settings
-from backend.core.logging import logger
-from backend.models.campaign import Campaign as CampaignModel
-from backend.models.platform_integration import PlatformIntegration
-from backend.services.websocket_hooks import WebSocketHooks
+from core.config import settings
+from loguru import logger
+from models.campaign import Campaign as CampaignModel
+from models.platform_integration import PlatformIntegration
+from services.websocket_hooks import WebSocketHooks
 
 
 class LinkedInAdsService:

@@ -28,9 +28,9 @@ This software incorporates components from third-party libraries that are distri
   - Copyright (c) 2020 OpenAI
   - Used for: OpenAI API integration
 
-- **CrewAI** - MIT License
-  - Copyright (c) 2023 CrewAI
-  - Used for: AI agent orchestration
+- **LangGraph** - MIT License
+  - Copyright (c) 2024 LangChain, Inc.
+  - Used for: AI agent orchestration with visual debugging
 
 - **LangChain** - MIT License
   - Copyright (c) 2022 LangChain, Inc.

@@ -5,17 +5,17 @@ Provides health checks, metrics, and system status.
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from backend.core.auth import get_current_user, require_admin
-from backend.core.database import get_async_db
-from backend.core.monitoring import (
+from core.auth import get_current_user, require_admin
+from core.database import get_db
+from core.monitoring import (
     detailed_health_check,
     get_system_metrics,
     logger,
     metrics_endpoint,
 )
-from backend.models.campaign import Campaign
-from backend.models.user import User
-from backend.models.workspace import Workspace
+from models.campaign import Campaign
+from models.user import User
+from models.workspace import Workspace
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import select
@@ -52,7 +52,7 @@ async def prometheus_metrics(
 @router.get("/status")
 async def system_status(
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get system status and statistics."""
     # Get user's workspaces
@@ -139,7 +139,7 @@ async def get_recent_errors(
 @router.get("/performance")
 async def performance_metrics(
     current_user: User = Depends(require_admin),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get performance metrics (admin only)."""
     # Get database performance metrics
@@ -171,7 +171,7 @@ async def performance_metrics(
 @router.get("/alerts")
 async def get_active_alerts(
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get active alerts for user's workspaces."""
     # Get user's workspace IDs
@@ -236,7 +236,7 @@ async def dismiss_alert(
 @router.get("/usage")
 async def get_usage_metrics(
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
     days: int = Query(30, le=90),
 ):
     """Get usage metrics for the last N days."""
@@ -312,7 +312,7 @@ async def websocket_debug_info(
     current_user: User = Depends(require_admin),
 ):
     """Get WebSocket connection information (admin only)."""
-    from backend.core.websocket import manager
+    from core.websocket import manager
 
     return {
         "active_users": len(manager.active_connections),
@@ -334,7 +334,7 @@ async def send_test_alert(
     alert_type: str = Query("test", description="Type of test alert"),
 ):
     """Send a test alert (admin only)."""
-    from backend.core.websocket import WebSocketService
+    from core.websocket import WebSocketService
 
     await WebSocketService.send_notification(
         user_id=str(current_user.id),

@@ -14,7 +14,7 @@ from sklearn.linear_model import LogisticRegression
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ml.models.conversion_predictor import ConversionPredictor
-from services.ai_content_service import AIContentService
+from services.ai_generator import AIContentGenerator as AIContentService
 
 
 class AttributionService:

@@ -17,7 +17,7 @@
 ## 🤖 Autonomous AI Agent System
 
 ### Overview
-The platform features 47 specialized AI agents powered by CrewAI that work together autonomously to optimize marketing campaigns 24/7.
+The platform features 47 specialized AI agents powered by LangGraph that work together autonomously to optimize marketing campaigns 24/7.
 
 ### Agent Categories
 

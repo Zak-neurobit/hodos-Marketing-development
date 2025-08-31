@@ -5,15 +5,15 @@ Manage TikTok advertising campaigns, creatives, and analytics.
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from backend.core.auth import get_current_user
-from backend.core.database import get_async_db
-from backend.core.monitoring import monitor_endpoint
-from backend.models.campaign import Campaign
-from backend.models.platform_integration import PlatformIntegration
-from backend.models.user import User
-from backend.models.workspace import Workspace
-from backend.schemas.campaign import CampaignCreate
-from backend.services.tiktok_ads_service import TikTokAdsService
+from core.auth import get_current_user
+from core.database import get_db
+from core.monitoring import monitor_endpoint
+from models.campaign import Campaign
+from models.platform_integration import PlatformIntegration
+from models.user import User
+from models.workspace import Workspace
+from schemas.campaign import CampaignCreate
+from services.tiktok_ads_service import TikTokAdsService
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from loguru import logger
 from sqlalchemy import select
@@ -28,7 +28,7 @@ async def get_tiktok_auth_url(
     workspace_id: str,
     redirect_uri: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Generate TikTok OAuth authorization URL."""
     # Verify workspace ownership
@@ -60,7 +60,7 @@ async def handle_tiktok_callback(
     code: str,
     state: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Handle TikTok OAuth callback."""
     # Verify workspace ownership
@@ -113,7 +113,7 @@ async def handle_tiktok_callback(
 async def get_tiktok_accounts(
     workspace_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get connected TikTok ad accounts."""
     # Verify workspace ownership
@@ -165,7 +165,7 @@ async def create_tiktok_campaign(
     account_id: str,
     campaign: CampaignCreate,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create TikTok advertising campaign."""
     # Verify workspace ownership
@@ -228,7 +228,7 @@ async def create_ad_group(
     campaign_id: str,
     ad_group_data: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create ad group for TikTok campaign."""
     # Get campaign
@@ -277,7 +277,7 @@ async def create_ad(
     ad_group_id: str,
     ad_data: dict[str, Any] = Body(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create ad creative for TikTok."""
     # For simplicity, assuming we can verify ownership through campaign
@@ -319,7 +319,7 @@ async def get_campaign_metrics(
     date_start: datetime | None = Query(None),
     date_end: datetime | None = Query(None),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get TikTok campaign performance metrics."""
     # Get campaign
@@ -380,7 +380,7 @@ async def update_campaign_status(
     campaign_id: str,
     status: str = Body(..., embed=True),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Update TikTok campaign status."""
     if status not in ["active", "paused"]:
@@ -433,7 +433,7 @@ async def get_interest_categories(
     account_id: str,
     language: str = Query("en"),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get available interest categories for targeting."""
     # Get integration
@@ -467,7 +467,7 @@ async def get_interest_categories(
 async def get_behaviors(
     account_id: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get available behaviors for targeting."""
     # Get integration
@@ -503,7 +503,7 @@ async def get_audience_insights(
     countries: list[str] = Query(...),
     objective: str = Query(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Get audience insights and recommendations."""
     # Get integration
@@ -539,7 +539,7 @@ async def create_pixel(
     account_id: str,
     pixel_name: str = Body(..., embed=True),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Create TikTok pixel for conversion tracking."""
     # Get integration
@@ -574,7 +574,7 @@ async def create_pixel(
 async def handle_webhook(
     event_type: str = Body(...),
     data: dict[str, Any] = Body(...),
-    db: AsyncSession = Depends(get_async_db),
+    db: AsyncSession = Depends(get_db),
 ):
     """Handle TikTok webhook events."""
     service = TikTokAdsService(db)
