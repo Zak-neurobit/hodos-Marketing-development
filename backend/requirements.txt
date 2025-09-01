@@ -40,7 +40,7 @@ matplotlib==3.9.4
 langgraph==0.2.61
 langgraph-checkpoint==2.0.9
 langgraph-sdk==0.1.45
-langsmith==0.2.7
+langsmith==0.3.45
 gradio==5.9.1
 gradio-client==1.5.2
 
