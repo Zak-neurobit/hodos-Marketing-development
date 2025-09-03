@@ -1,0 +1,124 @@
+groups:
+  - name: agent_health_alerts
+    rules:
+      # Agent Failure Rate Alert
+      - alert: AgentHighErrorRate
+        expr: (rate(hodos_agent_executions_total{status="error"}[5m]) / rate(hodos_agent_executions_total[5m])) * 100 > 5
+        for: 2m
+        labels:
+          severity: warning
+          category: agent_performance
+        annotations:
+          summary: "High error rate detected for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} has an error rate of {{ $value }}% over the last 5 minutes"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-high-error-rate"
+
+      # Agent Critical Failure Alert
+      - alert: AgentCriticalErrorRate
+        expr: (rate(hodos_agent_executions_total{status="error"}[5m]) / rate(hodos_agent_executions_total[5m])) * 100 > 25
+        for: 1m
+        labels:
+          severity: critical
+          category: agent_performance
+        annotations:
+          summary: "CRITICAL: Agent {{ $labels.agent_name }} failing at {{ $value }}%"
+          description: "Agent {{ $labels.agent_name }} has a critical error rate of {{ $value }}% over the last 5 minutes. Immediate attention required."
+          runbook_url: "https://docs.hodos.com/runbooks/agent-critical-failure"
+
+      # Agent Down Alert
+      - alert: AgentDown
+        expr: hodos_agent_active == 0
+        for: 30s
+        labels:
+          severity: critical
+          category: agent_availability
+        annotations:
+          summary: "Agent {{ $labels.agent_name }} is DOWN"
+          description: "Agent {{ $labels.agent_name }} in category {{ $labels.agent_category }} has been down for more than 30 seconds"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-down"
+
+      # Agent Performance Degradation
+      - alert: AgentPerformanceDegraded
+        expr: histogram_quantile(0.95, rate(hodos_agent_execution_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          category: agent_performance
+        annotations:
+          summary: "Performance degradation detected for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} P95 execution time is {{ $value }}s, exceeding 2 second threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-performance-degraded"
+
+      # Agent Memory Usage High
+      - alert: AgentHighMemoryUsage
+        expr: hodos_agent_memory_usage_bytes / 1024 / 1024 > 512
+        for: 5m
+        labels:
+          severity: warning
+          category: resource_usage
+        annotations:
+          summary: "High memory usage for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} is using {{ $value }}MB of memory, exceeding 512MB threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-high-memory"
+
+      # Agent Queue Depth High
+      - alert: AgentQueueDepthHigh
+        expr: hodos_agent_queue_depth > 20
+        for: 2m
+        labels:
+          severity: warning
+          category: agent_performance
+        annotations:
+          summary: "High queue depth detected"
+          description: "Agent execution queue depth is {{ $value }}, indicating potential bottleneck"
+          runbook_url: "https://docs.hodos.com/runbooks/high-queue-depth"
+
+      # Agent Health Score Low
+      - alert: AgentHealthScoreLow
+        expr: hodos_agent_health_score < 0.6
+        for: 3m
+        labels:
+          severity: warning
+          category: agent_health
+        annotations:
+          summary: "Low health score for agent {{ $labels.agent_name }}"
+          description: "Agent {{ $labels.agent_name }} health score is {{ $value }}, below 0.6 threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-health-low"
+
+      # Multiple Agents Down in Category
+      - alert: MultipleAgentsDownInCategory
+        expr: count by (agent_category) (hodos_agent_active == 0) >= 3
+        for: 1m
+        labels:
+          severity: critical
+          category: system_wide
+        annotations:
+          summary: "Multiple agents down in {{ $labels.agent_category }} category"
+          description: "{{ $value }} agents are down in the {{ $labels.agent_category }} category, indicating potential system-wide issue"
+          runbook_url: "https://docs.hodos.com/runbooks/multiple-agents-down"
+
+  - name: agent_dependency_alerts
+    rules:
+      # Agent Dependency Failure
+      - alert: AgentDependencyFailure
+        expr: rate(hodos_agent_dependency_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+          category: dependencies
+        annotations:
+          summary: "Agent dependency failure detected"
+          description: "Agent {{ $labels.agent_name }} dependency {{ $labels.dependency }} is failing at {{ $value }} errors/second"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-dependency-failure"
+
+      # Agent Dependency Timeout
+      - alert: AgentDependencyTimeout
+        expr: histogram_quantile(0.95, rate(hodos_agent_dependency_calls_seconds_bucket[5m])) > 10
+        for: 3m
+        labels:
+          severity: warning
+          category: dependencies
+        annotations:
+          summary: "Agent dependency timeout detected"
+          description: "Agent {{ $labels.agent_name }} dependency {{ $labels.dependency }} P95 response time is {{ $value }}s"
+          runbook_url: "https://docs.hodos.com/runbooks/agent-dependency-timeout"

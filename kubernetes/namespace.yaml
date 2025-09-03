@@ -1,0 +1,146 @@
+# HODOS Marketing Platform - Production Namespace
+# Enterprise-grade Kubernetes deployment for 100+ law firms
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hodos-production
+  labels:
+    app: hodos-marketing
+    environment: production
+    compliance: hipaa
+    tier: enterprise
+  annotations:
+    kubernetes.io/managed-by: "hodos-devops"
+    description: "Production environment for HODOS Marketing Platform serving 100+ law firms"
+    compliance.hodos.marketing/hipaa: "enabled"
+    compliance.hodos.marketing/attorney-client-privilege: "enforced"
+    monitoring.hodos.marketing/enabled: "true"
+    alerting.hodos.marketing/level: "enterprise"
+
+---
+# Resource Quotas for Production Namespace
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: hodos-production-quota
+  namespace: hodos-production
+spec:
+  hard:
+    # Compute Resources
+    requests.cpu: "50"        # 50 CPU cores total
+    requests.memory: 200Gi    # 200GB RAM total
+    limits.cpu: "100"         # 100 CPU cores max
+    limits.memory: 400Gi      # 400GB RAM max
+    
+    # Storage
+    persistentvolumeclaims: "20"
+    requests.storage: "5Ti"   # 5TB total storage
+    
+    # Networking
+    services: "30"
+    services.loadbalancers: "5"
+    services.nodeports: "10"
+    
+    # Objects
+    pods: "200"
+    replicationcontrollers: "50"
+    secrets: "100"
+    configmaps: "100"
+
+---
+# Network Policies for Security
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hodos-production-network-policy
+  namespace: hodos-production
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  
+  # Ingress rules - only allow specific traffic
+  ingress:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          name: hodos-production
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+    - namespaceSelector:
+        matchLabels:
+          name: ingress-nginx
+    ports:
+    - protocol: TCP
+      port: 8001  # Backend API
+    - protocol: TCP
+      port: 3000  # Frontend
+    - protocol: TCP
+      port: 9090  # Prometheus metrics
+  
+  # Egress rules - allow necessary outbound traffic
+  egress:
+  - to: []  # Allow all outbound for external APIs
+    ports:
+    - protocol: TCP
+      port: 443  # HTTPS
+    - protocol: TCP
+      port: 80   # HTTP
+    - protocol: UDP
+      port: 53   # DNS
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: hodos-production
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          name: monitoring
+
+---
+# Security Context Constraints
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hodos-production-sa
+  namespace: hodos-production
+  labels:
+    app: hodos-marketing
+    tier: enterprise
+  annotations:
+    description: "Service account for HODOS production workloads"
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: hodos-production-role
+  namespace: hodos-production
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services", "endpoints", "persistentvolumeclaims", "configmaps", "secrets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets", "statefulsets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["networkpolicies"]
+  verbs: ["get", "list", "watch"]
+
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: hodos-production-rolebinding
+  namespace: hodos-production
+subjects:
+- kind: ServiceAccount
+  name: hodos-production-sa
+  namespace: hodos-production
+roleRef:
+  kind: Role
+  name: hodos-production-role
+  apiGroup: rbac.authorization.k8s.io

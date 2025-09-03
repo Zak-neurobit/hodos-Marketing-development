@@ -1,0 +1,44 @@
+{
+  "/health": {
+    "status_code": 200,
+    "headers_present": 0,
+    "headers_total": 7,
+    "security_headers": {
+      "strict-transport-security": null,
+      "content-security-policy": null,
+      "x-content-type-options": null,
+      "x-frame-options": null,
+      "x-xss-protection": null,
+      "referrer-policy": null,
+      "permissions-policy": null
+    }
+  },
+  "/api/v1/campaigns": {
+    "status_code": 404,
+    "headers_present": 0,
+    "headers_total": 7,
+    "security_headers": {
+      "strict-transport-security": null,
+      "content-security-policy": null,
+      "x-content-type-options": null,
+      "x-frame-options": null,
+      "x-xss-protection": null,
+      "referrer-policy": null,
+      "permissions-policy": null
+    }
+  },
+  "/api/v1/analytics/dashboard": {
+    "status_code": 404,
+    "headers_present": 0,
+    "headers_total": 7,
+    "security_headers": {
+      "strict-transport-security": null,
+      "content-security-policy": null,
+      "x-content-type-options": null,
+      "x-frame-options": null,
+      "x-xss-protection": null,
+      "referrer-policy": null,
+      "permissions-policy": null
+    }
+  }
+}

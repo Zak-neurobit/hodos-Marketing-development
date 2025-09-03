@@ -1,0 +1,172 @@
+groups:
+  - name: business_performance_alerts
+    rules:
+      # ROI Drop Alert
+      - alert: ROIDropSignificant
+        expr: (hodos_business_roi_ratio < 2.0) and (hodos_business_roi_ratio offset 1h > 3.0)
+        for: 10m
+        labels:
+          severity: warning
+          category: business_performance
+        annotations:
+          summary: "Significant ROI drop detected"
+          description: "Campaign {{ $labels.campaign_id }} ROI dropped from >3.0 to {{ $value }} in the last hour"
+          runbook_url: "https://docs.hodos.com/runbooks/roi-drop-significant"
+
+      # ROI Critical Low
+      - alert: ROICriticallyLow
+        expr: hodos_business_roi_ratio < 1.0
+        for: 5m
+        labels:
+          severity: critical
+          category: business_performance
+        annotations:
+          summary: "CRITICAL: ROI below break-even"
+          description: "Campaign {{ $labels.campaign_id }} on platform {{ $labels.platform }} has ROI of {{ $value }}, below break-even point"
+          runbook_url: "https://docs.hodos.com/runbooks/roi-critically-low"
+
+      # Cost Per Acquisition Too High
+      - alert: CPATooHigh
+        expr: (sum(increase(hodos_business_ad_spend_total[1h])) / sum(increase(hodos_business_conversions_total[1h]))) > 500
+        for: 15m
+        labels:
+          severity: warning
+          category: cost_efficiency
+        annotations:
+          summary: "Cost Per Acquisition too high"
+          description: "Current CPA is ${{ $value }}, exceeding $500 threshold over the last hour"
+          runbook_url: "https://docs.hodos.com/runbooks/cpa-too-high"
+
+      # Revenue Drop Alert
+      - alert: RevenueDropSignificant
+        expr: (rate(hodos_business_revenue_total[1h]) < rate(hodos_business_revenue_total[1h] offset 24h) * 0.7)
+        for: 30m
+        labels:
+          severity: warning
+          category: revenue_performance
+        annotations:
+          summary: "Significant revenue drop detected"
+          description: "Hourly revenue rate is {{ $value | humanize }}, down >30% compared to same time yesterday"
+          runbook_url: "https://docs.hodos.com/runbooks/revenue-drop-significant"
+
+      # Lead Generation Stopped
+      - alert: LeadGenerationStopped
+        expr: rate(hodos_business_leads_total[30m]) == 0
+        for: 15m
+        labels:
+          severity: critical
+          category: lead_generation
+        annotations:
+          summary: "Lead generation has stopped"
+          description: "No leads generated in the last 30 minutes across all platforms"
+          runbook_url: "https://docs.hodos.com/runbooks/lead-generation-stopped"
+
+      # Conversion Rate Drop
+      - alert: ConversionRateDropped
+        expr: (rate(hodos_business_conversions_total[1h]) / rate(hodos_business_leads_total[1h])) * 100 < 2
+        for: 20m
+        labels:
+          severity: warning
+          category: conversion_performance
+        annotations:
+          summary: "Conversion rate critically low"
+          description: "Conversion rate is {{ $value }}%, below 2% threshold for platform {{ $labels.platform }}"
+          runbook_url: "https://docs.hodos.com/runbooks/conversion-rate-low"
+
+      # Ad Spend Runaway
+      - alert: AdSpendRunaway
+        expr: rate(hodos_business_ad_spend_total[10m]) * 6 > 1000
+        for: 5m
+        labels:
+          severity: critical
+          category: budget_control
+        annotations:
+          summary: "Ad spend rate unusually high"
+          description: "Current ad spend rate projects to ${{ $value }}/hour, check for runaway campaigns"
+          runbook_url: "https://docs.hodos.com/runbooks/ad-spend-runaway"
+
+      # Performance Score Low
+      - alert: CampaignPerformanceScoreLow
+        expr: hodos_business_performance_score < 60
+        for: 30m
+        labels:
+          severity: warning
+          category: campaign_performance
+        annotations:
+          summary: "Campaign performance score low"
+          description: "Campaign {{ $labels.campaign_id }} performance score is {{ $value }}, below 60 threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/performance-score-low"
+
+  - name: business_anomaly_alerts
+    rules:
+      # Lead Quality Drop
+      - alert: LeadQualityDrop
+        expr: avg(hodos_business_leads_total{quality_score="high"}) / avg(hodos_business_leads_total) * 100 < 30
+        for: 1h
+        labels:
+          severity: warning
+          category: lead_quality
+        annotations:
+          summary: "Lead quality has degraded"
+          description: "High-quality leads represent only {{ $value }}% of total leads, below 30% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/lead-quality-drop"
+
+      # Revenue Per Lead Drop
+      - alert: RevenuePerLeadDrop
+        expr: (rate(hodos_business_revenue_total[2h]) / rate(hodos_business_leads_total[2h])) < 50
+        for: 30m
+        labels:
+          severity: warning
+          category: revenue_efficiency
+        annotations:
+          summary: "Revenue per lead has dropped"
+          description: "Revenue per lead is ${{ $value }}, below $50 threshold over 2h period"
+          runbook_url: "https://docs.hodos.com/runbooks/revenue-per-lead-drop"
+
+      # Platform Revenue Imbalance
+      - alert: PlatformRevenueImbalance
+        expr: |
+          (
+            max(rate(hodos_business_revenue_total[1h])) by (platform) / 
+            avg(rate(hodos_business_revenue_total[1h])) by (platform)
+          ) > 5
+        for: 2h
+        labels:
+          severity: warning
+          category: platform_balance
+        annotations:
+          summary: "Revenue imbalance detected across platforms"
+          description: "Platform {{ $labels.platform }} generating {{ $value }}x more revenue than average, check for issues with other platforms"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-revenue-imbalance"
+
+  - name: business_threshold_alerts
+    rules:
+      # Daily Revenue Target Not Met
+      - alert: DailyRevenueTargetNotMet
+        expr: |
+          (
+            increase(hodos_business_revenue_total[24h]) < 50000
+          ) and (hour() == 22)
+        for: 5m
+        labels:
+          severity: warning
+          category: revenue_targets
+        annotations:
+          summary: "Daily revenue target not met"
+          description: "Daily revenue is ${{ $value }}, below $50,000 target with 2 hours remaining"
+          runbook_url: "https://docs.hodos.com/runbooks/daily-revenue-target-not-met"
+
+      # Weekly Lead Target Not Met
+      - alert: WeeklyLeadTargetNotMet
+        expr: |
+          (
+            increase(hodos_business_leads_total[7d]) < 1000
+          ) and (day_of_week() == 0)
+        for: 1h
+        labels:
+          severity: warning
+          category: lead_targets
+        annotations:
+          summary: "Weekly lead target not met"
+          description: "Weekly leads total {{ $value }}, below 1,000 target on Sunday"
+          runbook_url: "https://docs.hodos.com/runbooks/weekly-lead-target-not-met"

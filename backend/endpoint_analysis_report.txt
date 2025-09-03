@@ -1,0 +1,88 @@
+================================================================================
+HODOS Backend API Endpoint Analysis Report
+================================================================================
+
+Analysis Date: 2025-09-02 12:45:08
+Backend Directory: /Users/williamvasquez/Documents/HODOS Marketing/backend
+
+EXECUTIVE SUMMARY
+----------------------------------------
+Total API Endpoints Discovered: 803
+Files with Routes: 73
+Total Files Scanned: 413
+
+HTTP METHOD DISTRIBUTION
+----------------------------------------
+  DELETE:   15 endpoints (  1.9%)
+     GET:  383 endpoints ( 47.7%)
+   PATCH:    3 endpoints (  0.4%)
+    POST:  380 endpoints ( 47.3%)
+     PUT:   13 endpoints (  1.6%)
+WEBSOCKET:    9 endpoints (  1.1%)
+
+ENDPOINT TYPE CLASSIFICATION
+----------------------------------------
+       ai_ml:  105 endpoints ( 13.1%)
+   analytics:   44 endpoints (  5.5%)
+        auth:   12 endpoints (  1.5%)
+    standard:  599 endpoints ( 74.6%)
+      system:   43 endpoints (  5.4%)
+
+SECURITY ANALYSIS
+----------------------------------------
+Authentication Protection: 47.2%
+  - Protected endpoints: 379
+  - Unprotected endpoints: 424
+
+Rate Limiting Analysis: 20.4% explicitly protected
+  - Explicitly rate limited: 164
+  - Not explicitly rate limited: 639
+
+📋 NOTE: Global middleware may provide additional protection
+         beyond explicit endpoint decorators.
+
+ENDPOINT COST ANALYSIS
+----------------------------------------
+High-cost endpoints (≥5x): 167
+Free endpoints (0x): 53
+
+Cost Distribution:
+        Free:   53 endpoints (  6.6%)
+     1x cost:  493 endpoints ( 61.4%)
+     2x cost:   78 endpoints (  9.7%)
+     3x cost:   12 endpoints (  1.5%)
+     5x cost:  167 endpoints ( 20.8%)
+
+DIRECTORY DISTRIBUTION
+----------------------------------------
+                 api:  698 endpoints ( 86.9%)
+    api/v1/endpoints:   47 endpoints (  5.9%)
+              api/v1:   46 endpoints (  5.7%)
+                   .:   10 endpoints (  1.2%)
+                core:    2 endpoints (  0.2%)
+
+RATE LIMITING MIDDLEWARE STATUS
+----------------------------------------
+Global Rate Limiting Middleware: ✅ ENABLED
+Consolidated Rate Limiter Import: ✅ YES
+Middleware Configuration: Global HTTP Middleware (Consolidated Rate Limiter)
+
+✅ CONCLUSION: Global rate limiting middleware is active
+   All endpoints are automatically protected by the middleware
+   No additional endpoint-specific protection needed
+
+RECOMMENDATIONS
+----------------------------------------
+2. ⚡ MONITOR HIGH-COST ENDPOINTS (167 found)
+   - AI/ML endpoints should have higher rate limits
+   - Consider implementing request queuing for expensive operations
+   - Monitor usage patterns and adjust limits accordingly
+
+3. 🔒 REVIEW AUTHENTICATION (424 unprotected)
+   - Verify that public endpoints are intentionally public
+   - Consider adding authentication to sensitive endpoints
+   - Use appropriate authentication methods for different endpoint types
+
+================================================================================
+End of Report
+================================================================================

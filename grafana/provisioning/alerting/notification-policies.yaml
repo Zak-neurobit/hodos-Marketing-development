@@ -1,0 +1,253 @@
+apiVersion: 1
+
+# Define contact points for different notification channels
+contactPoints:
+  - orgId: 1
+    name: security-team-slack
+    receivers:
+      - uid: security-slack
+        type: slack
+        settings:
+          url: ${SECURITY_SLACK_WEBHOOK_URL}
+          username: HODOS Security Monitor
+          channel: '#security-alerts'
+          title: 'Security Alert: {{ .GroupLabels.alertname }}'
+          text: |
+            **Severity:** {{ .GroupLabels.severity }}
+            **Summary:** {{ .CommonAnnotations.summary }}
+            **Description:** {{ .CommonAnnotations.description }}
+            **Time:** {{ .CommonAnnotations.__timestamp__ }}
+            
+            **Affected Systems:**
+            {{ range .Alerts }}
+            - {{ .Labels.instance | default "N/A" }}
+            {{ end }}
+          iconEmoji: ':warning:'
+          color: |
+            {{ if eq .GroupLabels.severity "critical" }}danger{{ else if eq .GroupLabels.severity "warning" }}warning{{ else }}good{{ end }}
+
+  - orgId: 1
+    name: infrastructure-team-pagerduty
+    receivers:
+      - uid: infra-pagerduty
+        type: pagerduty
+        settings:
+          integrationKey: ${PAGERDUTY_INTEGRATION_KEY}
+          severity: |
+            {{ if eq .GroupLabels.severity "critical" }}critical{{ else }}warning{{ end }}
+          description: '{{ .CommonAnnotations.summary }}'
+          details:
+            summary: '{{ .CommonAnnotations.summary }}'
+            description: '{{ .CommonAnnotations.description }}'
+            timestamp: '{{ .CommonAnnotations.__timestamp__ }}'
+            alerts_count: '{{ len .Alerts }}'
+
+  - orgId: 1
+    name: backend-team-email
+    receivers:
+      - uid: backend-email
+        type: email
+        settings:
+          addresses: ['backend-team@hodos.com']
+          subject: '[HODOS Alert] {{ .GroupLabels.alertname }}'
+          body: |
+            Alert: {{ .GroupLabels.alertname }}
+            Severity: {{ .GroupLabels.severity }}
+            
+            Summary: {{ .CommonAnnotations.summary }}
+            Description: {{ .CommonAnnotations.description }}
+            
+            Affected systems:
+            {{ range .Alerts }}
+            - Instance: {{ .Labels.instance | default "N/A" }}
+              Status: {{ .Status }}
+              Started: {{ .StartsAt }}
+            {{ end }}
+            
+            Dashboard: ${GRAFANA_BASE_URL}/d/{{ .GroupLabels.uid }}
+            
+            This is an automated message from HODOS Monitoring System.
+
+  - orgId: 1
+    name: business-team-slack
+    receivers:
+      - uid: business-slack
+        type: slack
+        settings:
+          url: ${BUSINESS_SLACK_WEBHOOK_URL}
+          username: HODOS Business Monitor
+          channel: '#business-alerts'
+          title: 'Business Alert: {{ .GroupLabels.alertname }}'
+          text: |
+            **Alert:** {{ .CommonAnnotations.summary }}
+            **Details:** {{ .CommonAnnotations.description }}
+            **Time:** {{ .CommonAnnotations.__timestamp__ }}
+            
+            **Metrics Dashboard:** ${GRAFANA_BASE_URL}/d/hodos-business-metrics
+          iconEmoji: ':chart_with_upwards_trend:'
+          color: |
+            {{ if eq .GroupLabels.severity "warning" }}warning{{ else }}good{{ end }}
+
+  - orgId: 1
+    name: marketing-team-email
+    receivers:
+      - uid: marketing-email
+        type: email
+        settings:
+          addresses: ['marketing-team@hodos.com']
+          subject: '[HODOS Marketing Alert] {{ .GroupLabels.alertname }}'
+          body: |
+            Marketing Alert: {{ .GroupLabels.alertname }}
+            
+            {{ .CommonAnnotations.summary }}
+            
+            Details: {{ .CommonAnnotations.description }}
+            
+            Campaign Dashboard: ${GRAFANA_BASE_URL}/d/hodos-business-metrics
+            
+            Please review campaign performance and take necessary action.
+
+# Define notification policies (routing rules)
+policies:
+  - orgId: 1
+    receiver: default-fallback
+    group_by: ['alertname', 'severity']
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h
+    routes:
+      # Security alerts routing
+      - receiver: security-team-slack
+        matchers:
+          - team = security
+        group_by: ['alertname', 'severity']
+        group_wait: 10s
+        group_interval: 2m
+        repeat_interval: 1h
+        routes:
+          # Critical security alerts also go to PagerDuty
+          - receiver: infrastructure-team-pagerduty
+            matchers:
+              - severity = critical
+            group_wait: 5s
+            group_interval: 30s
+            repeat_interval: 15m
+      
+      # Infrastructure alerts routing
+      - receiver: infrastructure-team-pagerduty
+        matchers:
+          - team = infrastructure
+        group_by: ['alertname', 'instance']
+        group_wait: 30s
+        group_interval: 3m
+        repeat_interval: 30m
+        routes:
+          # Also notify backend team for infrastructure issues
+          - receiver: backend-team-email
+            matchers:
+              - severity =~ "warning|critical"
+            group_wait: 2m
+            repeat_interval: 2h
+      
+      # Backend application alerts
+      - receiver: backend-team-email
+        matchers:
+          - team = backend
+        group_by: ['alertname', 'endpoint']
+        group_wait: 1m
+        group_interval: 5m
+        repeat_interval: 2h
+        routes:
+          # Critical backend issues also go to infrastructure team
+          - receiver: infrastructure-team-pagerduty
+            matchers:
+              - severity = critical
+            group_wait: 30s
+            repeat_interval: 30m
+      
+      # Business metrics alerts
+      - receiver: business-team-slack
+        matchers:
+          - team = business
+        group_by: ['alertname']
+        group_wait: 5m
+        group_interval: 15m
+        repeat_interval: 6h
+        routes:
+          # Low usage alerts during business hours only
+          - receiver: business-team-slack
+            matchers:
+              - alertname = "Low API Usage"
+            group_wait: 10m
+            repeat_interval: 24h
+            active_time_intervals:
+              - business-hours
+      
+      # Marketing team alerts
+      - receiver: marketing-team-email
+        matchers:
+          - team = marketing
+        group_by: ['alertname', 'platform']
+        group_wait: 10m
+        group_interval: 30m
+        repeat_interval: 4h
+        routes:
+          # ROI alerts also go to business team
+          - receiver: business-team-slack
+            matchers:
+              - alertname = "Low Campaign ROI"
+            repeat_interval: 8h
+      
+      # AI team alerts for cost monitoring
+      - receiver: backend-team-email
+        matchers:
+          - team = ai
+        group_by: ['alertname', 'content_type']
+        group_wait: 2m
+        group_interval: 10m
+        repeat_interval: 1h
+
+# Define time intervals for business hours alerting
+muteTimeIntervals:
+  - name: business-hours
+    time_intervals:
+      - times:
+          - start_time: '09:00'
+            end_time: '17:00'
+        weekdays: ['monday:friday']
+        location: 'America/New_York'
+
+# Default contact point for unmatched alerts
+templates: []
+
+# Global settings
+alertmanager_config:
+  global:
+    smtp_smarthost: '${SMTP_HOST}:${SMTP_PORT}'
+    smtp_from: '${SMTP_FROM}'
+    smtp_auth_username: '${SMTP_USERNAME}'
+    smtp_auth_password: '${SMTP_PASSWORD}'
+    slack_api_url: '${SLACK_API_URL}'
+  
+  # Inhibition rules to reduce noise
+  inhibit_rules:
+    # Inhibit warning alerts if critical alerts are firing
+    - source_matchers:
+        - severity = critical
+      target_matchers:
+        - severity = warning
+      equal: ['alertname', 'instance']
+    
+    # Inhibit individual service alerts if system-wide alerts are firing
+    - source_matchers:
+        - alertname = "High System Resource Usage"
+      target_matchers:
+        - alertname =~ "Slow API Response|High API Error Rate"
+      equal: ['instance']
+    
+    # Inhibit Redis connection alerts if overall system is down
+    - source_matchers:
+        - alertname = "System Down"
+      target_matchers:
+        - alertname = "Redis Connection Issues"
+      equal: ['instance']

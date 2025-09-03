@@ -1,0 +1,95 @@
+{
+  "security_headers": {
+    "success": false,
+    "status_code": 200,
+    "found_headers": [],
+    "missing_headers": [
+      "strict-transport-security",
+      "content-security-policy",
+      "x-content-type-options",
+      "x-frame-options",
+      "x-xss-protection",
+      "referrer-policy",
+      "permissions-policy"
+    ],
+    "total_headers": 4
+  },
+  "api_key_validation": {
+    "no_api_key": {
+      "success": true,
+      "status_code": 200
+    },
+    "invalid_api_key": {
+      "success": false,
+      "status_code": 404
+    },
+    "valid_api_key": {
+      "success": false,
+      "status_code": 404
+    },
+    "rate_limiting": {
+      "success": false,
+      "status_codes": [
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404,
+        404
+      ],
+      "rate_limited": 0
+    },
+    "overall_success": false
+  },
+  "request_signing": {
+    "no_signature": {
+      "success": false,
+      "status_code": 404
+    },
+    "invalid_signature": {
+      "success": false,
+      "status_code": 404
+    },
+    "valid_signature": {
+      "success": true,
+      "status_code": 404
+    },
+    "old_timestamp": {
+      "success": false,
+      "status_code": 404
+    },
+    "overall_success": false
+  },
+  "gateway_bypass": {
+    "/health": {
+      "success": true,
+      "status_code": 200
+    },
+    "/docs": {
+      "success": true,
+      "status_code": 200
+    },
+    "/redoc": {
+      "success": true,
+      "status_code": 200
+    },
+    "/openapi.json": {
+      "success": true,
+      "status_code": 200
+    },
+    "overall_success": true
+  },
+  "overall_success": false,
+  "timestamp": "2025-09-02T17:45:44.026624+00:00",
+  "test_summary": {
+    "total_tests": 4,
+    "passed": 1,
+    "failed": 3
+  }
+}

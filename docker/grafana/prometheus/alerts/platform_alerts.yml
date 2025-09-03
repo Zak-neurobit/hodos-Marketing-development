@@ -1,0 +1,136 @@
+groups:
+  - name: platform_integration_alerts
+    rules:
+      # Platform API Down
+      - alert: PlatformAPIDown
+        expr: hodos_platform_api_health == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: platform_connectivity
+        annotations:
+          summary: "{{ $labels.platform }} API is DOWN"
+          description: "Platform {{ $labels.platform }} API endpoint {{ $labels.endpoint }} has been down for more than 1 minute"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-api-down"
+
+      # Platform Rate Limit Critical
+      - alert: PlatformRateLimitCritical
+        expr: (hodos_platform_rate_limit_current / hodos_platform_rate_limit_max) * 100 > 90
+        for: 30s
+        labels:
+          severity: critical
+          category: rate_limiting
+        annotations:
+          summary: "{{ $labels.platform }} rate limit critical"
+          description: "Platform {{ $labels.platform }} is at {{ $value }}% of rate limit capacity"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-rate-limit-critical"
+
+      # Platform Rate Limit Warning
+      - alert: PlatformRateLimitWarning
+        expr: (hodos_platform_rate_limit_current / hodos_platform_rate_limit_max) * 100 > 75
+        for: 2m
+        labels:
+          severity: warning
+          category: rate_limiting
+        annotations:
+          summary: "{{ $labels.platform }} rate limit warning"
+          description: "Platform {{ $labels.platform }} is at {{ $value }}% of rate limit capacity"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-rate-limit-warning"
+
+      # Platform API Quota Exhausted
+      - alert: PlatformAPIQuotaExhausted
+        expr: hodos_platform_api_quota_remaining < 1000
+        for: 1m
+        labels:
+          severity: critical
+          category: quota_management
+        annotations:
+          summary: "{{ $labels.platform }} API quota nearly exhausted"
+          description: "Platform {{ $labels.platform }} has only {{ $value }} API calls remaining in quota"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-quota-exhausted"
+
+      # Platform API Response Time High
+      - alert: PlatformAPIResponseTimeHigh
+        expr: hodos_platform_api_response_time_seconds > 5
+        for: 3m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "High response time for {{ $labels.platform }} API"
+          description: "Platform {{ $labels.platform }} endpoint {{ $labels.endpoint }} response time is {{ $value }}s"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-high-response-time"
+
+      # Platform API Error Rate High
+      - alert: PlatformAPIErrorRateHigh
+        expr: (rate(hodos_platform_api_errors_total[5m]) / rate(hodos_platform_api_calls_total[5m])) * 100 > 10
+        for: 2m
+        labels:
+          severity: warning
+          category: api_errors
+        annotations:
+          summary: "High error rate for {{ $labels.platform }} API"
+          description: "Platform {{ $labels.platform }} API error rate is {{ $value }}% over the last 5 minutes"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-high-error-rate"
+
+      # Google Ads API Specific Alerts
+      - alert: GoogleAdsAPIQuotaCritical
+        expr: hodos_platform_api_quota_remaining{platform="google_ads"} < 500
+        for: 30s
+        labels:
+          severity: critical
+          category: google_ads_quota
+        annotations:
+          summary: "Google Ads API quota critically low"
+          description: "Google Ads API has only {{ $value }} calls remaining in daily quota"
+          runbook_url: "https://docs.hodos.com/runbooks/google-ads-quota-critical"
+
+      # Facebook Marketing API Specific Alerts
+      - alert: FacebookMarketingAPIRateLimited
+        expr: hodos_platform_rate_limit_current{platform="facebook_marketing"} >= hodos_platform_rate_limit_max{platform="facebook_marketing"}
+        for: 1m
+        labels:
+          severity: critical
+          category: facebook_rate_limit
+        annotations:
+          summary: "Facebook Marketing API rate limited"
+          description: "Facebook Marketing API has hit rate limit and cannot process new requests"
+          runbook_url: "https://docs.hodos.com/runbooks/facebook-rate-limited"
+
+      # GoHighLevel Integration Disconnected
+      - alert: GoHighLevelDisconnected
+        expr: hodos_platform_integration_health{platform="gohighlevel", status="disconnected"} == 1
+        for: 2m
+        labels:
+          severity: warning
+          category: ghl_integration
+        annotations:
+          summary: "GoHighLevel integration disconnected"
+          description: "GoHighLevel integration has been disconnected for more than 2 minutes"
+          runbook_url: "https://docs.hodos.com/runbooks/ghl-disconnected"
+
+  - name: platform_business_impact_alerts
+    rules:
+      # Multiple Platform APIs Down
+      - alert: MultiplePlatformAPIsDown
+        expr: count(hodos_platform_api_health == 0) >= 3
+        for: 1m
+        labels:
+          severity: critical
+          category: system_wide
+        annotations:
+          summary: "Multiple platform APIs are down"
+          description: "{{ $value }} platform APIs are currently down, indicating potential system-wide connectivity issues"
+          runbook_url: "https://docs.hodos.com/runbooks/multiple-platforms-down"
+
+      # Platform Integration Uptime Low
+      - alert: PlatformUptimeLow
+        expr: (1 - (rate(hodos_platform_api_errors_total[24h]) / rate(hodos_platform_api_calls_total[24h]))) * 100 < 95
+        for: 5m
+        labels:
+          severity: warning
+          category: sla_violation
+        annotations:
+          summary: "{{ $labels.platform }} uptime below SLA"
+          description: "Platform {{ $labels.platform }} uptime is {{ $value }}%, below 95% SLA threshold over 24h period"
+          runbook_url: "https://docs.hodos.com/runbooks/platform-sla-violation"

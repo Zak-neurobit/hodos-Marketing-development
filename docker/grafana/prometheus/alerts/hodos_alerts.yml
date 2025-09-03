@@ -1,0 +1,237 @@
+groups:
+  - name: hodos_error_rate_alerts
+    rules:
+      # High Error Rate
+      - alert: HodosHighErrorRate
+        expr: (rate(hodos_agent_executions_total{status="error"}[5m]) / rate(hodos_agent_executions_total[5m])) * 100 > 5
+        for: 2m
+        labels:
+          severity: warning
+          category: error_rate
+          service: hodos-marketing
+        annotations:
+          summary: "High error rate detected in HODOS agents"
+          description: "Agent error rate is {{ $value }}% over the last 5 minutes, exceeding 5% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-error-rate"
+          
+      # Critical Error Rate
+      - alert: HodosCriticalErrorRate
+        expr: (rate(hodos_agent_executions_total{status="error"}[5m]) / rate(hodos_agent_executions_total[5m])) * 100 > 25
+        for: 1m
+        labels:
+          severity: critical
+          category: error_rate
+          service: hodos-marketing
+        annotations:
+          summary: "CRITICAL: Very high error rate in HODOS agents"
+          description: "Agent error rate is {{ $value }}% over the last 5 minutes, exceeding 25% critical threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/critical-error-rate"
+
+  - name: hodos_rate_limiting_alerts
+    rules:
+      # Rate Limit Violations
+      - alert: HodosRateLimitViolations
+        expr: rate(hodos_api_rate_limits_total[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+          category: rate_limiting
+          service: hodos-marketing
+        annotations:
+          summary: "High rate of API rate limit violations"
+          description: "{{ $labels.agent_name }} is hitting rate limits at {{ $value }} violations/second for {{ $labels.api_provider }}"
+          runbook_url: "https://docs.hodos.com/runbooks/rate-limit-violations"
+
+      # Critical Rate Limiting
+      - alert: HodosCriticalRateLimiting
+        expr: rate(hodos_api_rate_limits_total[5m]) > 50
+        for: 1m
+        labels:
+          severity: critical
+          category: rate_limiting
+          service: hodos-marketing
+        annotations:
+          summary: "CRITICAL: Excessive rate limit violations"
+          description: "{{ $labels.agent_name }} is hitting rate limits at {{ $value }} violations/second for {{ $labels.api_provider }} - service may be degraded"
+          runbook_url: "https://docs.hodos.com/runbooks/critical-rate-limiting"
+
+  - name: hodos_authentication_alerts
+    rules:
+      # Authentication Failures
+      - alert: HodosAuthenticationFailures
+        expr: rate(hodos_agent_errors_total{error_type=~".*[Aa]uth.*"}[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+          category: authentication
+          service: hodos-marketing
+        annotations:
+          summary: "High authentication failure rate"
+          description: "{{ $labels.agent_name }} is experiencing {{ $value }} authentication failures/second"
+          runbook_url: "https://docs.hodos.com/runbooks/authentication-failures"
+
+      # API Key/Token Issues
+      - alert: HodosAPIKeyIssues
+        expr: rate(hodos_external_api_calls_total{status_code=~"401|403"}[5m]) > 2
+        for: 1m
+        labels:
+          severity: critical
+          category: authentication
+          service: hodos-marketing
+        annotations:
+          summary: "API authentication issues detected"
+          description: "{{ $labels.agent_name }} is getting {{ $labels.status_code }} responses at {{ $value }} requests/second from {{ $labels.api_provider }}"
+          runbook_url: "https://docs.hodos.com/runbooks/api-key-issues"
+
+  - name: hodos_performance_alerts
+    rules:
+      # Slow Agent Execution
+      - alert: HodosSlowAgentExecution
+        expr: histogram_quantile(0.95, rate(hodos_agent_execution_seconds_bucket[5m])) > 10
+        for: 3m
+        labels:
+          severity: warning
+          category: performance
+          service: hodos-marketing
+        annotations:
+          summary: "Slow agent execution detected"
+          description: "{{ $labels.agent_name }} P95 execution time is {{ $value }}s, exceeding 10 second threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/slow-agent-execution"
+
+      # High Memory Usage
+      - alert: HodosHighMemoryUsage
+        expr: hodos_agent_memory_bytes > 1073741824
+        for: 5m
+        labels:
+          severity: warning
+          category: resource_usage
+          service: hodos-marketing
+        annotations:
+          summary: "High memory usage by agent"
+          description: "{{ $labels.agent_name }} is using {{ $value | humanizeBytes }} of memory, exceeding 1GB threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-memory-usage"
+
+  - name: hodos_business_metrics_alerts
+    rules:
+      # Low Lead Generation
+      - alert: HodosLowLeadGeneration
+        expr: rate(hodos_leads_generated_total[1h]) < 1
+        for: 15m
+        labels:
+          severity: warning
+          category: business_metrics
+          service: hodos-marketing
+        annotations:
+          summary: "Low lead generation rate"
+          description: "Lead generation rate is {{ $value }} leads/hour, below expected threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/low-lead-generation"
+
+      # Zero Conversions
+      - alert: HodosZeroConversions
+        expr: rate(hodos_conversions_total[2h]) == 0
+        for: 30m
+        labels:
+          severity: critical
+          category: business_metrics
+          service: hodos-marketing
+        annotations:
+          summary: "No conversions detected"
+          description: "No conversions have been recorded for the past 2 hours"
+          runbook_url: "https://docs.hodos.com/runbooks/zero-conversions"
+
+  - name: hodos_system_health_alerts
+    rules:
+      # High CPU Usage
+      - alert: HodosHighCPUUsage
+        expr: hodos_system_cpu_percent > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: system_resources
+          service: hodos-marketing
+        annotations:
+          summary: "High CPU usage on HODOS backend"
+          description: "System CPU usage is {{ $value }}%, exceeding 80% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-cpu-usage"
+
+      # High Memory Usage (System)
+      - alert: HodosHighSystemMemoryUsage
+        expr: (hodos_system_memory_bytes{memory_type="used"} / hodos_system_memory_bytes{memory_type="total"}) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          category: system_resources
+          service: hodos-marketing
+        annotations:
+          summary: "High system memory usage"
+          description: "System memory usage is {{ $value }}%, exceeding 85% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-system-memory"
+
+  - name: hodos_redis_alerts
+    rules:
+      # Redis High Memory Usage
+      - alert: HodosRedisHighMemoryUsage
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: cache
+          service: redis
+        annotations:
+          summary: "Redis memory usage high"
+          description: "Redis memory usage is {{ $value }}%, exceeding 80% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/redis-high-memory"
+
+      # Redis Connection Issues
+      - alert: HodosRedisConnectionIssues
+        expr: redis_connected_clients / redis_config_maxclients * 100 > 90
+        for: 2m
+        labels:
+          severity: warning
+          category: cache
+          service: redis
+        annotations:
+          summary: "Redis connection pool nearly exhausted"
+          description: "Redis has {{ $value }}% of max connections in use"
+          runbook_url: "https://docs.hodos.com/runbooks/redis-connection-issues"
+
+      # Redis Slow Queries
+      - alert: HodosRedisSlowQueries
+        expr: rate(redis_slowlog_length[5m]) > 10
+        for: 3m
+        labels:
+          severity: warning
+          category: cache
+          service: redis
+        annotations:
+          summary: "Redis slow queries detected"
+          description: "Redis is logging {{ $value }} slow queries/second"
+          runbook_url: "https://docs.hodos.com/runbooks/redis-slow-queries"
+
+  - name: hodos_external_api_alerts
+    rules:
+      # External API High Response Time
+      - alert: HodosExternalAPISlowResponse
+        expr: histogram_quantile(0.95, rate(hodos_api_response_seconds_bucket[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+          category: external_apis
+          service: hodos-marketing
+        annotations:
+          summary: "Slow external API responses"
+          description: "{{ $labels.api_provider }} API P95 response time is {{ $value }}s, exceeding 5 second threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/slow-external-api"
+
+      # External API High Error Rate
+      - alert: HodosExternalAPIErrors
+        expr: (rate(hodos_external_api_calls_total{status_code=~"5.."}[5m]) / rate(hodos_external_api_calls_total[5m])) * 100 > 10
+        for: 2m
+        labels:
+          severity: warning
+          category: external_apis
+          service: hodos-marketing
+        annotations:
+          summary: "High external API error rate"
+          description: "{{ $labels.api_provider }} API error rate is {{ $value }}% over the last 5 minutes"
+          runbook_url: "https://docs.hodos.com/runbooks/external-api-errors"

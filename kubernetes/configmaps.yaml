@@ -1,0 +1,405 @@
+# HODOS Marketing Platform - Configuration Management
+# Secure configuration for production deployment
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hodos-backend-config
+  namespace: hodos-production
+  labels:
+    app: hodos-backend
+    tier: enterprise
+data:
+  # Application Configuration
+  ENVIRONMENT: "production"
+  PYTHONPATH: "/app"
+  PYTHONUNBUFFERED: "1"
+  LOG_LEVEL: "INFO"
+  
+  # API Configuration
+  API_V1_STR: "/api/v1"
+  BACKEND_CORS_ORIGINS: '["https://hodos.marketing", "https://app.hodos.marketing", "https://admin.hodos.marketing"]'
+  
+  # Security Configuration
+  SESSION_COOKIE_SECURE: "true"
+  SESSION_COOKIE_HTTPONLY: "true"
+  SESSION_COOKIE_SAMESITE: "strict"
+  SECURITY_HEADERS_ENABLED: "true"
+  RATE_LIMITING_ENABLED: "true"
+  
+  # Legal Compliance Configuration
+  HIPAA_COMPLIANCE_ENABLED: "true"
+  ATTORNEY_CLIENT_PRIVILEGE_PROTECTION: "true"
+  DATA_RETENTION_DAYS: "2555"  # 7 years for legal requirements
+  AUDIT_LOGGING_ENABLED: "true"
+  PII_ENCRYPTION_ENABLED: "true"
+  
+  # Performance Configuration
+  WORKER_PROCESSES: "4"
+  MAX_WORKERS: "16"
+  WORKER_TIMEOUT: "120"
+  KEEPALIVE_TIMEOUT: "65"
+  MAX_CONNECTIONS: "2000"
+  
+  # Cache Configuration
+  CACHE_TTL: "300"
+  CACHE_MAX_SIZE: "1000"
+  
+  # Monitoring Configuration
+  METRICS_ENABLED: "true"
+  TRACING_ENABLED: "true"
+  HEALTH_CHECK_ENABLED: "true"
+  
+  # External API Configuration
+  OPENAI_TIMEOUT: "30"
+  GOOGLE_ADS_TIMEOUT: "60"
+  FACEBOOK_ADS_TIMEOUT: "60"
+  
+  # Business Configuration
+  MAX_LAW_FIRMS_PER_TENANT: "1000"
+  MAX_CAMPAIGNS_PER_FIRM: "100"
+  MAX_AI_REQUESTS_PER_HOUR: "10000"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hodos-frontend-config
+  namespace: hodos-production
+  labels:
+    app: hodos-frontend
+    tier: enterprise
+data:
+  # Next.js Configuration
+  NODE_ENV: "production"
+  BUN_ENV: "production"
+  NEXT_TELEMETRY_DISABLED: "1"
+  
+  # Security Configuration
+  STRICT_TRANSPORT_SECURITY: "true"
+  CONTENT_SECURITY_POLICY_ENABLED: "true"
+  
+  # Performance Configuration
+  NEXT_CACHE_MAXAGE: "31536000"  # 1 year
+  NEXT_REVALIDATE: "3600"        # 1 hour
+  
+  # Monitoring Configuration
+  ANALYTICS_ENABLED: "true"
+  ERROR_REPORTING_ENABLED: "true"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: hodos-production
+  labels:
+    app: nginx
+    tier: enterprise
+data:
+  nginx.conf: |
+    user nginx;
+    worker_processes auto;
+    worker_rlimit_nofile 65535;
+    
+    error_log /var/log/nginx/error.log warn;
+    pid /var/run/nginx.pid;
+    
+    events {
+        worker_connections 4096;
+        use epoll;
+        multi_accept on;
+    }
+    
+    http {
+        include /etc/nginx/mime.types;
+        default_type application/octet-stream;
+        
+        # Security Headers
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-XSS-Protection "1; mode=block" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; font-src 'self' https:; connect-src 'self' https: wss:; media-src 'self' https:; object-src 'none'; child-src 'self' https:; form-action 'self' https:; base-uri 'self';" always;
+        add_header Strict-Transport-Security "max-age=63072000; includeSubDomains; preload" always;
+        
+        # Performance Optimizations
+        sendfile on;
+        tcp_nopush on;
+        tcp_nodelay on;
+        keepalive_timeout 65;
+        types_hash_max_size 2048;
+        client_max_body_size 50M;
+        
+        # Compression
+        gzip on;
+        gzip_vary on;
+        gzip_min_length 1024;
+        gzip_comp_level 6;
+        gzip_types
+            application/atom+xml
+            application/geo+json
+            application/javascript
+            application/json
+            application/ld+json
+            application/manifest+json
+            application/rdf+xml
+            application/rss+xml
+            application/xhtml+xml
+            application/xml
+            font/eot
+            font/otf
+            font/ttf
+            image/svg+xml
+            text/css
+            text/javascript
+            text/plain
+            text/xml;
+        
+        # Rate Limiting
+        limit_req_zone $binary_remote_addr zone=api:10m rate=100r/m;
+        limit_req_zone $binary_remote_addr zone=login:10m rate=10r/m;
+        limit_conn_zone $binary_remote_addr zone=conn_limit_per_ip:10m;
+        
+        # Logging
+        log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                       '$status $body_bytes_sent "$http_referer" '
+                       '"$http_user_agent" "$http_x_forwarded_for" '
+                       'rt=$request_time uct="$upstream_connect_time" '
+                       'uht="$upstream_header_time" urt="$upstream_response_time"';
+        
+        access_log /var/log/nginx/access.log main;
+        
+        # SSL Configuration
+        ssl_protocols TLSv1.2 TLSv1.3;
+        ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384;
+        ssl_prefer_server_ciphers off;
+        ssl_session_cache shared:SSL:10m;
+        ssl_session_timeout 1d;
+        ssl_session_tickets off;
+        ssl_stapling on;
+        ssl_stapling_verify on;
+        
+        # Include server configurations
+        include /etc/nginx/conf.d/*.conf;
+    }
+  
+  default.conf: |
+    # HTTPS Redirect
+    server {
+        listen 80;
+        server_name _;
+        return 301 https://$host$request_uri;
+    }
+    
+    # Main HODOS Application
+    server {
+        listen 443 ssl http2;
+        server_name app.hodos.marketing hodos.marketing;
+        
+        ssl_certificate /etc/nginx/ssl/fullchain.pem;
+        ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+        
+        # Security
+        limit_conn conn_limit_per_ip 20;
+        
+        # Frontend (Next.js)
+        location / {
+            proxy_pass http://hodos-frontend-service:3000;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+            
+            # Timeout settings
+            proxy_connect_timeout 60s;
+            proxy_send_timeout 60s;
+            proxy_read_timeout 60s;
+        }
+        
+        # Backend API
+        location /api/ {
+            limit_req zone=api burst=50 nodelay;
+            
+            proxy_pass http://hodos-backend-service:8001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            
+            # Timeout settings for API
+            proxy_connect_timeout 30s;
+            proxy_send_timeout 30s;
+            proxy_read_timeout 120s;  # Allow longer for AI processing
+            
+            # Enable streaming for real-time features
+            proxy_buffering off;
+            proxy_cache off;
+        }
+        
+        # Authentication endpoints with stricter limits
+        location ~ ^/api/v1/(auth|login) {
+            limit_req zone=login burst=5 nodelay;
+            
+            proxy_pass http://hodos-backend-service:8001;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+        
+        # Health checks
+        location /health {
+            access_log off;
+            return 200 "healthy\n";
+            add_header Content-Type text/plain;
+        }
+        
+        # Static assets with long cache
+        location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+            add_header X-Content-Type-Options nosniff;
+        }
+    }
+    
+    # Admin Interface
+    server {
+        listen 443 ssl http2;
+        server_name admin.hodos.marketing;
+        
+        ssl_certificate /etc/nginx/ssl/fullchain.pem;
+        ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+        
+        # Additional security for admin interface
+        limit_conn conn_limit_per_ip 5;
+        
+        # AI Agents Interface
+        location / {
+            proxy_pass http://hodos-ai-agents-service:7860;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            
+            # Longer timeout for AI operations
+            proxy_connect_timeout 60s;
+            proxy_send_timeout 300s;
+            proxy_read_timeout 300s;
+        }
+        
+        # Monitoring interfaces
+        location /grafana/ {
+            proxy_pass http://grafana-service:3000/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+        
+        location /prometheus/ {
+            proxy_pass http://prometheus-service:9090/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+        
+        location /flower/ {
+            proxy_pass http://hodos-flower-service:5555/;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+        }
+    }
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: hodos-production
+  labels:
+    app: postgres
+    tier: enterprise
+data:
+  postgresql.conf: |
+    # PostgreSQL Configuration for Enterprise HODOS Deployment
+    # Optimized for 100+ law firms with high availability
+    
+    # Connection Settings
+    listen_addresses = '*'
+    port = 5432
+    max_connections = 500
+    superuser_reserved_connections = 10
+    
+    # Memory Settings
+    shared_buffers = 8GB
+    effective_cache_size = 24GB
+    work_mem = 32MB
+    maintenance_work_mem = 2GB
+    
+    # Checkpoint Settings
+    checkpoint_timeout = 15min
+    checkpoint_completion_target = 0.9
+    wal_buffers = 64MB
+    
+    # Write-Ahead Logging
+    wal_level = replica
+    max_wal_senders = 10
+    max_replication_slots = 10
+    archive_mode = on
+    archive_command = 'test ! -f /var/lib/postgresql/archive/%f && cp %p /var/lib/postgresql/archive/%f'
+    
+    # Query Tuning
+    random_page_cost = 1.1
+    effective_io_concurrency = 200
+    
+    # Logging
+    log_destination = 'stderr'
+    log_statement = 'mod'
+    log_min_duration_statement = 1000
+    log_checkpoints = on
+    log_connections = on
+    log_disconnections = on
+    log_lock_waits = on
+    log_temp_files = 10MB
+    
+    # Performance Monitoring
+    shared_preload_libraries = 'pg_stat_statements'
+    track_activity_query_size = 2048
+    track_counts = on
+    track_io_timing = on
+    
+    # Security
+    ssl = on
+    ssl_cert_file = '/var/lib/postgresql/ssl/server.crt'
+    ssl_key_file = '/var/lib/postgresql/ssl/server.key'
+    ssl_ca_file = '/var/lib/postgresql/ssl/ca.crt'
+    
+    # Legal Compliance - Data Retention
+    log_statement = 'all'
+    log_min_messages = info
+    
+  pg_hba.conf: |
+    # PostgreSQL Client Authentication Configuration
+    # TYPE  DATABASE        USER            ADDRESS                 METHOD
+    
+    # Local connections
+    local   all             postgres                                peer
+    local   all             all                                     md5
+    
+    # IPv4 connections
+    host    all             all             10.0.0.0/8              md5
+    host    all             all             172.16.0.0/12           md5
+    host    all             all             192.168.0.0/16          md5
+    
+    # SSL connections for production
+    hostssl all             all             0.0.0.0/0               md5
+    
+    # Replication connections
+    host    replication     postgres        10.0.0.0/8              md5
+    host    replication     postgres        172.16.0.0/12           md5
+    host    replication     postgres        192.168.0.0/16          md5

@@ -1,0 +1,578 @@
+apiVersion: 1
+
+groups:
+  - name: security-alerts
+    title: Security Monitoring Alerts
+    folder: security
+    interval: 30s
+    rules:
+      - uid: auth-failure-rate
+        title: High Authentication Failure Rate
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(api_errors_total{error_type="auth_failure"}[5m]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 5
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: Alerting
+        for: 2m
+        annotations:
+          description: 'Authentication failure rate is {{ $values.B.Value | printf "%.2f" }} failures/sec, which exceeds the threshold of 5/sec'
+          summary: High authentication failure rate detected
+        labels:
+          severity: warning
+          team: security
+          
+      - uid: rate-limit-exceeded
+        title: High Rate Limiting Events
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(api_errors_total{error_type="rate_limit_exceeded"}[5m]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 10
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          description: 'Rate limiting events are occurring at {{ $values.B.Value | printf "%.2f" }} events/sec, indicating potential abuse'
+          summary: High rate limiting activity detected
+        labels:
+          severity: warning
+          team: security
+          
+      - uid: csrf-violations
+        title: CSRF Violations Detected
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(api_errors_total{error_type="csrf_violation"}[5m]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 0
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          description: 'CSRF violations detected at {{ $values.B.Value | printf "%.2f" }} violations/sec - potential security threat'
+          summary: CSRF violations detected
+        labels:
+          severity: critical
+          team: security
+
+  - name: system-health-alerts
+    title: System Health Monitoring Alerts
+    folder: system
+    interval: 30s
+    rules:
+      - uid: high-error-rate
+        title: High API Error Rate
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(api_errors_total[5m])) / sum(rate(api_requests_total[5m])) * 100
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 5
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: Alerting
+        for: 3m
+        annotations:
+          description: 'API error rate is {{ $values.B.Value | printf "%.2f" }}%, exceeding the 5% threshold'
+          summary: High API error rate detected
+        labels:
+          severity: warning
+          team: backend
+
+      - uid: slow-api-response
+        title: Slow API Response Times
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: histogram_quantile(0.95, rate(api_request_duration_seconds_bucket[5m]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 2
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: '95th percentile API response time is {{ $values.B.Value | printf "%.2f" }}s, exceeding 2s threshold'
+          summary: API response times are slow
+        labels:
+          severity: warning
+          team: backend
+
+      - uid: redis-connection-issues
+        title: Redis Connection Issues
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: redis_up
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 60
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B < 1
+              type: math
+              refId: C
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          description: 'Redis is not responding or connection is down'
+          summary: Redis connection issues detected
+        labels:
+          severity: critical
+          team: infrastructure
+
+      - uid: high-system-resources
+        title: High System Resource Usage
+        condition: D
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: 100 - (avg(irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100)
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A > 90 OR B > 85
+              type: math
+              refId: C
+          - refId: D
+            queryType: ''
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: C
+              reducer: last
+              type: reduce
+              refId: D
+        noDataState: NoData
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          description: 'System resources are critically high - CPU or Memory usage exceeds thresholds'
+          summary: High system resource usage
+        labels:
+          severity: critical
+          team: infrastructure
+
+  - name: business-metrics-alerts
+    title: Business Metrics Alerts
+    folder: business
+    interval: 60s
+    rules:
+      - uid: low-api-usage
+        title: Low API Usage
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(api_requests_total[1h]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B < 10
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: NoData
+        for: 10m
+        annotations:
+          description: 'API usage is unusually low at {{ $values.B.Value | printf "%.2f" }} requests/hour'
+          summary: Low API usage detected
+        labels:
+          severity: info
+          team: business
+
+      - uid: high-conversion-drop
+        title: Campaign Conversion Drop
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(campaign_conversions_total[1h]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B < 1
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: NoData
+        for: 15m
+        annotations:
+          description: 'Campaign conversions are very low at {{ $values.B.Value | printf "%.2f" }} conversions/hour'
+          summary: Low campaign conversion rate
+        labels:
+          severity: warning
+          team: marketing
+
+      - uid: low-roi-alert
+        title: Low Campaign ROI
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: avg(campaign_roi_current)
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B < 1.5
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: NoData
+        for: 30m
+        annotations:
+          description: 'Average campaign ROI is {{ $values.B.Value | printf "%.2f" }}x, below the 1.5x threshold'
+          summary: Low campaign ROI detected
+        labels:
+          severity: warning
+          team: marketing
+
+      - uid: ai-cost-spike
+        title: AI Generation Cost Spike
+        condition: C
+        data:
+          - refId: A
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: prometheus
+              uid: prometheus
+            model:
+              expr: sum(rate(ai_generation_cost_usd[1h]))
+              refId: A
+          - refId: B
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            queryType: ''
+            relativeTimeRange:
+              from: 3600
+              to: 0
+            datasource:
+              type: __expr__
+              uid: __expr__
+            model:
+              expression: B > 100
+              type: math
+              refId: C
+        noDataState: NoData
+        execErrState: NoData
+        for: 5m
+        annotations:
+          description: 'AI generation costs are spiking at ${{ $values.B.Value | printf "%.2f" }}/hour'
+          summary: High AI generation costs detected
+        labels:
+          severity: warning
+          team: ai

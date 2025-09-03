@@ -1,0 +1,759 @@
+{
+  "test_summary": {
+    "start_time": "2025-09-03T14:33:15.494051",
+    "end_time": "2025-09-03T14:33:15.549710",
+    "duration_seconds": 0.055659,
+    "total_tests": 42,
+    "passed": 1,
+    "failed": 6,
+    "errors": 35,
+    "skipped": 0,
+    "success_rate": 2.380952380952381
+  },
+  "results_by_category": {
+    "Framework": {
+      "total": 1,
+      "passed": 1,
+      "failed": 0,
+      "errors": 0,
+      "tests": [
+        {
+          "category": "Framework",
+          "test_name": "Production Testing Framework Initialized",
+          "status": "PASS",
+          "duration": 0.0,
+          "details": {
+            "base_url": "http://localhost:8000",
+            "start_time": "2025-09-03T14:33:15.494051"
+          },
+          "error_message": null,
+          "remediation_steps": []
+        }
+      ]
+    },
+    "API": {
+      "total": 9,
+      "passed": 0,
+      "failed": 0,
+      "errors": 9,
+      "tests": [
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/auth/register",
+          "status": "ERROR",
+          "duration": 0.007073879241943359,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/auth/login",
+          "status": "ERROR",
+          "duration": 0.0004558563232421875,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/business-profile",
+          "status": "ERROR",
+          "duration": 0.00037026405334472656,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/campaigns",
+          "status": "ERROR",
+          "duration": 0.0003457069396972656,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/optimization/campaigns/1",
+          "status": "ERROR",
+          "duration": 0.0003147125244140625,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/legal/compliance/check",
+          "status": "ERROR",
+          "duration": 0.000492095947265625,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "POST /api/v1/legal/conflicts/check",
+          "status": "ERROR",
+          "duration": 0.00039005279541015625,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "GET /api/v1/analytics/revenue",
+          "status": "ERROR",
+          "duration": 0.00032901763916015625,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "API",
+          "test_name": "GET /api/v1/conversion-tracking/summary",
+          "status": "ERROR",
+          "duration": 0.0003421306610107422,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        }
+      ]
+    },
+    "Load Testing": {
+      "total": 1,
+      "passed": 0,
+      "failed": 1,
+      "errors": 0,
+      "tests": [
+        {
+          "category": "Load Testing",
+          "test_name": "Concurrent Users (150)",
+          "status": "FAIL",
+          "duration": 0.01750802993774414,
+          "details": {
+            "concurrent_users": 150,
+            "successful_sessions": 0,
+            "failed_sessions": 150,
+            "success_rate": 0.0
+          },
+          "error_message": "150/150 sessions failed",
+          "remediation_steps": [
+            "Increase server resources (CPU, memory)",
+            "Optimize database queries",
+            "Implement connection pooling",
+            "Add caching layers"
+          ]
+        }
+      ]
+    },
+    "Performance": {
+      "total": 5,
+      "passed": 0,
+      "failed": 5,
+      "errors": 0,
+      "tests": [
+        {
+          "category": "Performance",
+          "test_name": "Response Time - /health",
+          "status": "FAIL",
+          "duration": 5.0,
+          "details": {
+            "endpoint": "/health",
+            "avg_response_time_ms": 5000.0,
+            "max_response_time_ms": 5000,
+            "all_response_times_ms": [
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000
+            ]
+          },
+          "error_message": "Average response time 5000ms exceeds 200ms threshold",
+          "remediation_steps": [
+            "Optimize database queries",
+            "Add response caching",
+            "Review endpoint logic complexity",
+            "Consider CDN for static assets"
+          ]
+        },
+        {
+          "category": "Performance",
+          "test_name": "Response Time - /api/v1/campaigns",
+          "status": "FAIL",
+          "duration": 5.0,
+          "details": {
+            "endpoint": "/api/v1/campaigns",
+            "avg_response_time_ms": 5000.0,
+            "max_response_time_ms": 5000,
+            "all_response_times_ms": [
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000
+            ]
+          },
+          "error_message": "Average response time 5000ms exceeds 200ms threshold",
+          "remediation_steps": [
+            "Optimize database queries",
+            "Add response caching",
+            "Review endpoint logic complexity",
+            "Consider CDN for static assets"
+          ]
+        },
+        {
+          "category": "Performance",
+          "test_name": "Response Time - /api/v1/analytics/dashboard",
+          "status": "FAIL",
+          "duration": 5.0,
+          "details": {
+            "endpoint": "/api/v1/analytics/dashboard",
+            "avg_response_time_ms": 5000.0,
+            "max_response_time_ms": 5000,
+            "all_response_times_ms": [
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000
+            ]
+          },
+          "error_message": "Average response time 5000ms exceeds 200ms threshold",
+          "remediation_steps": [
+            "Optimize database queries",
+            "Add response caching",
+            "Review endpoint logic complexity",
+            "Consider CDN for static assets"
+          ]
+        },
+        {
+          "category": "Performance",
+          "test_name": "Response Time - /api/v1/agents/chat",
+          "status": "FAIL",
+          "duration": 5.0,
+          "details": {
+            "endpoint": "/api/v1/agents/chat",
+            "avg_response_time_ms": 5000.0,
+            "max_response_time_ms": 5000,
+            "all_response_times_ms": [
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000
+            ]
+          },
+          "error_message": "Average response time 5000ms exceeds 200ms threshold",
+          "remediation_steps": [
+            "Optimize database queries",
+            "Add response caching",
+            "Review endpoint logic complexity",
+            "Consider CDN for static assets"
+          ]
+        },
+        {
+          "category": "Performance",
+          "test_name": "Response Time - /api/v1/platforms",
+          "status": "FAIL",
+          "duration": 5.0,
+          "details": {
+            "endpoint": "/api/v1/platforms",
+            "avg_response_time_ms": 5000.0,
+            "max_response_time_ms": 5000,
+            "all_response_times_ms": [
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000,
+              5000
+            ]
+          },
+          "error_message": "Average response time 5000ms exceeds 200ms threshold",
+          "remediation_steps": [
+            "Optimize database queries",
+            "Add response caching",
+            "Review endpoint logic complexity",
+            "Consider CDN for static assets"
+          ]
+        }
+      ]
+    },
+    "Security": {
+      "total": 8,
+      "passed": 0,
+      "failed": 0,
+      "errors": 8,
+      "tests": [
+        {
+          "category": "Security",
+          "test_name": "Security Headers",
+          "status": "ERROR",
+          "duration": 0.00038695335388183594,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check server configuration",
+            "Verify security middleware"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "Auth Protection - /api/v1/campaigns",
+          "status": "ERROR",
+          "duration": 0.00032401084899902344,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "Auth Protection - /api/v1/analytics/dashboard",
+          "status": "ERROR",
+          "duration": 0.0002942085266113281,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "Auth Protection - /api/v1/business-profile",
+          "status": "ERROR",
+          "duration": 0.0003020763397216797,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "SQL Injection Protection - '; DROP TABLE users;...",
+          "status": "ERROR",
+          "duration": 0.0004050731658935547,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "SQL Injection Protection - 1' OR '1'='1...",
+          "status": "ERROR",
+          "duration": 0.0003151893615722656,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "SQL Injection Protection - admin'/**/OR/**/1=1#...",
+          "status": "ERROR",
+          "duration": 0.0003287792205810547,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Security",
+          "test_name": "HTTPS Enforcement",
+          "status": "ERROR",
+          "duration": 0.00034618377685546875,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check SSL configuration"
+          ]
+        }
+      ]
+    },
+    "Business Process": {
+      "total": 3,
+      "passed": 0,
+      "failed": 0,
+      "errors": 3,
+      "tests": [
+        {
+          "category": "Business Process",
+          "test_name": "Enterprise Lead Qualification",
+          "status": "ERROR",
+          "duration": 0.0003771781921386719,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Business Process",
+          "test_name": "Billing Calculation",
+          "status": "ERROR",
+          "duration": 0.0003597736358642578,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Business Process",
+          "test_name": "Automated Onboarding",
+          "status": "ERROR",
+          "duration": 0.0003437995910644531,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        }
+      ]
+    },
+    "Integration": {
+      "total": 7,
+      "passed": 0,
+      "failed": 0,
+      "errors": 7,
+      "tests": [
+        {
+          "category": "Integration",
+          "test_name": "Google_Ads Integration",
+          "status": "ERROR",
+          "duration": 0.00030803680419921875,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Facebook_Ads Integration",
+          "status": "ERROR",
+          "duration": 0.00039887428283691406,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Linkedin_Ads Integration",
+          "status": "ERROR",
+          "duration": 0.000293731689453125,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Youtube_Ads Integration",
+          "status": "ERROR",
+          "duration": 0.00037407875061035156,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Webhook Registration",
+          "status": "ERROR",
+          "duration": 0.0003821849822998047,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Email Service Integration",
+          "status": "ERROR",
+          "duration": 0.000308990478515625,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Integration",
+          "test_name": "Analytics Integration",
+          "status": "ERROR",
+          "duration": 0.0002799034118652344,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        }
+      ]
+    },
+    "Legal Compliance": {
+      "total": 8,
+      "passed": 0,
+      "failed": 0,
+      "errors": 8,
+      "tests": [
+        {
+          "category": "Legal Compliance",
+          "test_name": "Advertising Compliance - California",
+          "status": "ERROR",
+          "duration": 0.00033593177795410156,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Advertising Compliance - New York",
+          "status": "ERROR",
+          "duration": 0.0003609657287597656,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Advertising Compliance - Florida",
+          "status": "ERROR",
+          "duration": 0.00029277801513671875,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Advertising Compliance - Texas",
+          "status": "ERROR",
+          "duration": 0.0003020763397216797,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Client Data Protection",
+          "status": "ERROR",
+          "duration": 0.0003352165222167969,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Professional Liability - Conflict Checking",
+          "status": "ERROR",
+          "duration": 0.0002980232238769531,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "HIPAA Compliance",
+          "status": "ERROR",
+          "duration": 0.0003190040588378906,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('127.0.0.1', 8000), [Errno 61] Connect call failed ('::1', 8000, 0, 0)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        },
+        {
+          "category": "Legal Compliance",
+          "test_name": "Ethical Wall Enforcement",
+          "status": "ERROR",
+          "duration": 0.0003142356872558594,
+          "details": {},
+          "error_message": "Cannot connect to host localhost:8000 ssl:default [Multiple exceptions: [Errno 61] Connect call failed ('::1', 8000, 0, 0), [Errno 61] Connect call failed ('127.0.0.1', 8000)]",
+          "remediation_steps": [
+            "Check if server is running",
+            "Verify endpoint exists",
+            "Check network connectivity"
+          ]
+        }
+      ]
+    }
+  },
+  "critical_issues": [
+    "Check server configuration",
+    "Verify security middleware",
+    "Check if server is running",
+    "Verify endpoint exists",
+    "Check network connectivity",
+    "Check SSL configuration"
+  ],
+  "remediation_plan": [
+    "Check if server is running",
+    "Verify endpoint exists",
+    "Check network connectivity",
+    "Increase server resources (CPU, memory)",
+    "Optimize database queries",
+    "Implement connection pooling",
+    "Add caching layers",
+    "Add response caching",
+    "Review endpoint logic complexity",
+    "Consider CDN for static assets",
+    "Check server configuration",
+    "Verify security middleware",
+    "Check SSL configuration"
+  ],
+  "production_readiness": {
+    "ready_for_deployment": false,
+    "confidence_score": 2.380952380952381,
+    "blockers": [
+      "Check server configuration",
+      "Verify security middleware",
+      "Check if server is running",
+      "Verify endpoint exists",
+      "Check network connectivity",
+      "Check SSL configuration"
+    ],
+    "recommendations": [
+      "Check if server is running",
+      "Verify endpoint exists",
+      "Check network connectivity",
+      "Increase server resources (CPU, memory)",
+      "Optimize database queries",
+      "Implement connection pooling",
+      "Add caching layers",
+      "Add response caching",
+      "Review endpoint logic complexity",
+      "Consider CDN for static assets"
+    ]
+  }
+}

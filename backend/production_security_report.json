@@ -1,0 +1,88 @@
+{
+  "timestamp": "2025-09-02 15:59:35",
+  "score": 2.85,
+  "max_score": 10.0,
+  "grade": "F",
+  "status": "CRITICAL - Immediate action required",
+  "results": [
+    {
+      "component": "Security Headers",
+      "passed": false,
+      "message": "Headers implementation error: No module named 'fastapi'",
+      "score": 0.0,
+      "weight": 1.5,
+      "weighted_score": 0.0
+    },
+    {
+      "component": "DDoS Protection",
+      "passed": false,
+      "message": "DDoS module error: No module named 'fastapi'",
+      "score": 0.0,
+      "weight": 1.5,
+      "weighted_score": 0.0
+    },
+    {
+      "component": "RBAC Enforcement",
+      "passed": false,
+      "message": "RBAC error: No module named 'fastapi'",
+      "score": 0.0,
+      "weight": 1.5,
+      "weighted_score": 0.0
+    },
+    {
+      "component": "Input Validation",
+      "passed": true,
+      "message": "Input validation implemented with comprehensive patterns",
+      "score": 1.0,
+      "weight": 1.5,
+      "weighted_score": 1.5
+    },
+    {
+      "component": "Session Management",
+      "passed": false,
+      "message": "Session module error: No module named 'redis'",
+      "score": 0.0,
+      "weight": 1.0,
+      "weighted_score": 0.0
+    },
+    {
+      "component": "API Security",
+      "passed": false,
+      "message": "API security error: No module named 'redis'",
+      "score": 0.0,
+      "weight": 1.0,
+      "weighted_score": 0.0
+    },
+    {
+      "component": "Security Monitoring",
+      "passed": true,
+      "message": "Basic security monitoring present",
+      "score": 0.6,
+      "weight": 1.0,
+      "weighted_score": 0.6
+    },
+    {
+      "component": "Attack Resistance",
+      "passed": false,
+      "message": "Blocked 6/8 attack vectors",
+      "score": 0.75,
+      "weight": 1.0,
+      "weighted_score": 0.75
+    }
+  ],
+  "vulnerabilities": [
+    "Security headers module error: No module named 'fastapi'",
+    "DDoS protection error: No module named 'fastapi'",
+    "RBAC system error: No module named 'fastapi'",
+    "Session management error: No module named 'redis'",
+    "API security error: No module named 'redis'",
+    "Vulnerable to A01_broken_access",
+    "Vulnerable to A02_crypto_failures"
+  ],
+  "recommendations": [
+    "Configure all OWASP recommended security headers",
+    "Enhance DDoS protection with distributed rate limiting",
+    "Review and tighten RBAC permissions",
+    "Implement secure session management with Redis"
+  ]
+}

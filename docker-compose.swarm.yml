@@ -1,0 +1,793 @@
+# HODOS Marketing Platform - Docker Swarm Enterprise Deployment
+# Production-ready swarm configuration for 100+ law firms
+# Blue-Green deployment with auto-scaling and high availability
+
+version: '3.9'
+
+x-default-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "50m"
+    max-file: "3"
+    compress: "true"
+
+x-default-healthcheck: &default-healthcheck
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 60s
+
+x-default-resources: &default-resources
+  limits:
+    memory: 4G
+  reservations:
+    memory: 1G
+
+services:
+  # PostgreSQL Primary Database with High Availability
+  postgres-primary:
+    image: postgres:16-alpine
+    hostname: postgres-primary
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - POSTGRES_INITDB_ARGS="--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - POSTGRES_REPLICATION_USER=${POSTGRES_REPLICATION_USER}
+      - POSTGRES_REPLICATION_PASSWORD=${POSTGRES_REPLICATION_PASSWORD}
+    ports:
+      - target: 5432
+        published: 5432
+        protocol: tcp
+        mode: host
+    volumes:
+      - postgres-primary-data:/var/lib/postgresql/data
+      - postgres-primary-backups:/backups
+      - postgres-primary-config:/etc/postgresql
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+    configs:
+      - source: postgresql-primary-conf
+        target: /etc/postgresql/postgresql.conf
+        mode: 0644
+    secrets:
+      - postgres-password
+      - postgres-replication-password
+    command: >
+      postgres
+      -c config_file=/etc/postgresql/postgresql.conf
+      -c shared_preload_libraries='pg_stat_statements,pg_prewarm,pgaudit'
+      -c max_connections=500
+      -c shared_buffers=4GB
+      -c effective_cache_size=12GB
+      -c work_mem=32MB
+      -c maintenance_work_mem=1GB
+      -c checkpoint_completion_target=0.9
+      -c wal_buffers=128MB
+      -c max_wal_size=16GB
+      -c min_wal_size=4GB
+      -c log_min_duration_statement=500
+      -c log_checkpoints=on
+      -c log_lock_waits=on
+      -c track_activities=on
+      -c track_counts=on
+      -c track_io_timing=on
+      -c autovacuum_max_workers=8
+      -c autovacuum_vacuum_cost_limit=3000
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.database == primary
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 16G
+        reservations:
+          cpus: '4.0'
+          memory: 8G
+      labels:
+        - "hodos.role=database-primary"
+        - "hodos.tier=critical"
+        - "hodos.backup=daily"
+    logging: *default-logging
+
+  # PostgreSQL Read Replicas for Query Distribution
+  postgres-read-replica:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_USER=${POSTGRES_USER}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+      - POSTGRES_DB=${POSTGRES_DB}
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - POSTGRES_PRIMARY_HOST=postgres-primary
+      - POSTGRES_PRIMARY_PORT=5432
+      - POSTGRES_REPLICATION_USER=${POSTGRES_REPLICATION_USER}
+      - POSTGRES_REPLICATION_PASSWORD=${POSTGRES_REPLICATION_PASSWORD}
+    volumes:
+      - postgres-replica-data:/var/lib/postgresql/data
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+    configs:
+      - source: postgresql-replica-conf
+        target: /etc/postgresql/postgresql.conf
+        mode: 0644
+    secrets:
+      - postgres-password
+      - postgres-replication-password
+    command: >
+      postgres
+      -c config_file=/etc/postgresql/postgresql.conf
+      -c hot_standby=on
+      -c max_standby_streaming_delay=30s
+      -c wal_receiver_status_interval=10s
+      -c hot_standby_feedback=on
+      -c max_connections=300
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 15s
+    deploy:
+      mode: replicated
+      replicas: 2
+      placement:
+        constraints:
+          - node.labels.database == replica
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 8G
+        reservations:
+          cpus: '2.0'
+          memory: 4G
+      labels:
+        - "hodos.role=database-replica"
+    logging: *default-logging
+
+  # Redis Sentinel Cluster for High Availability Caching
+  redis-master:
+    image: redis:7-alpine
+    hostname: redis-master
+    environment:
+      - REDIS_PASSWORD_FILE=/run/secrets/redis-password
+    ports:
+      - target: 6379
+        published: 6379
+        protocol: tcp
+        mode: host
+    volumes:
+      - redis-master-data:/data
+    networks:
+      - hodos-backend-network
+      - hodos-cache-network
+    secrets:
+      - redis-password
+    command: >
+      sh -c 'redis-server
+      --requirepass $$(cat /run/secrets/redis-password)
+      --masterauth $$(cat /run/secrets/redis-password)
+      --appendonly yes
+      --appendfsync everysec
+      --auto-aof-rewrite-percentage 100
+      --auto-aof-rewrite-min-size 256mb
+      --maxmemory 8gb
+      --maxmemory-policy allkeys-lru
+      --timeout 0
+      --tcp-keepalive 300
+      --save 900 1 300 10 60 10000
+      --rdbcompression yes
+      --rdbchecksum yes
+      --maxclients 20000
+      --tcp-backlog 2048
+      --databases 16'
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD", "sh", "-c", "redis-cli --auth $$(cat /run/secrets/redis-password) ping"]
+      interval: 10s
+      timeout: 5s
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+          - node.labels.cache == master
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 12G
+        reservations:
+          cpus: '2.0'
+          memory: 6G
+      labels:
+        - "hodos.role=cache-master"
+        - "hodos.tier=critical"
+    logging: *default-logging
+
+  # Redis Sentinel Instances for Automatic Failover
+  redis-sentinel:
+    image: redis:7-alpine
+    environment:
+      - REDIS_PASSWORD_FILE=/run/secrets/redis-password
+    networks:
+      - hodos-cache-network
+    secrets:
+      - redis-password
+    configs:
+      - source: redis-sentinel-conf
+        target: /etc/redis/sentinel.conf
+        mode: 0644
+    command: >
+      redis-sentinel /etc/redis/sentinel.conf
+    healthcheck:
+      test: ["CMD", "redis-cli", "-p", "26379", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      mode: replicated
+      replicas: 3
+      placement:
+        max_replicas_per_node: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.1'
+          memory: 128M
+    logging: *default-logging
+
+  # HAProxy Load Balancer for Blue-Green Deployments
+  haproxy:
+    image: haproxy:2.8-alpine
+    hostname: haproxy-lb
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: ingress
+      - target: 443
+        published: 443
+        protocol: tcp
+        mode: ingress
+      - target: 8404
+        published: 8404
+        protocol: tcp
+        mode: ingress  # Stats interface
+    volumes:
+      - haproxy-config:/usr/local/etc/haproxy
+      - ssl-certificates:/etc/ssl/certs:ro
+    networks:
+      - hodos-frontend-network
+      - hodos-backend-network
+      - hodos-monitoring-network
+    configs:
+      - source: haproxy-conf
+        target: /usr/local/etc/haproxy/haproxy.cfg
+        mode: 0644
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8404/stats"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      mode: replicated
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == manager
+        max_replicas_per_node: 1
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 2G
+        reservations:
+          cpus: '1.0'
+          memory: 512M
+      labels:
+        - "hodos.role=load-balancer"
+        - "hodos.tier=critical"
+        - "hodos.monitoring=stats"
+    logging: *default-logging
+
+  # Backend API - Blue Deployment
+  hodos-backend-blue:
+    image: ${DOCKER_REGISTRY}/hodos-backend:${BACKEND_VERSION:-latest}
+    environment:
+      - ENVIRONMENT=production
+      - PYTHONPATH=/app
+      - PYTHONUNBUFFERED=1
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-primary:5432/${POSTGRES_DB}
+      - DATABASE_READ_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-read-replica:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-master:6379
+      - REDIS_SENTINEL_HOSTS=redis-sentinel:26379
+      - WORKER_PROCESSES=16
+      - MAX_WORKERS=64
+      - WORKER_CONNECTIONS=4000
+      - KEEPALIVE_TIMEOUT=65
+      - MAX_REQUESTS=20000
+      - MAX_REQUESTS_JITTER=2000
+      - DEPLOYMENT_COLOR=blue
+    env_file:
+      - .env.production
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+      - hodos-cache-network
+      - hodos-monitoring-network
+    secrets:
+      - postgres-password
+      - redis-password
+      - jwt-secret-key
+      - openai-api-key
+    volumes:
+      - backend-blue-logs:/app/logs
+      - backend-blue-uploads:/app/uploads
+      - shared-cache:/app/cache
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 10s
+    deploy:
+      mode: replicated
+      replicas: 6
+      placement:
+        max_replicas_per_node: 3
+        constraints:
+          - node.labels.tier == application
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 5
+      update_config:
+        parallelism: 2
+        delay: 30s
+        order: start-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0.3
+      rollback_config:
+        parallelism: 2
+        delay: 15s
+        monitor: 30s
+        max_failure_ratio: 0.5
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 16G
+        reservations:
+          cpus: '4.0'
+          memory: 8G
+      labels:
+        - "hodos.role=backend-api"
+        - "hodos.deployment=blue"
+        - "hodos.tier=application"
+        - "traefik.enable=true"
+        - "traefik.http.routers.backend-blue.rule=Host(\`api.hodos.marketing\`) && PathPrefix(\`/api\`)"
+        - "traefik.http.services.backend-blue.loadbalancer.server.port=8001"
+    logging: *default-logging
+
+  # Backend API - Green Deployment (for Blue-Green deployments)
+  hodos-backend-green:
+    image: ${DOCKER_REGISTRY}/hodos-backend:${BACKEND_VERSION:-latest}
+    environment:
+      - ENVIRONMENT=production
+      - PYTHONPATH=/app
+      - PYTHONUNBUFFERED=1
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-primary:5432/${POSTGRES_DB}
+      - DATABASE_READ_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-read-replica:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-master:6379
+      - REDIS_SENTINEL_HOSTS=redis-sentinel:26379
+      - WORKER_PROCESSES=16
+      - MAX_WORKERS=64
+      - WORKER_CONNECTIONS=4000
+      - DEPLOYMENT_COLOR=green
+    env_file:
+      - .env.production
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+      - hodos-cache-network
+      - hodos-monitoring-network
+    secrets:
+      - postgres-password
+      - redis-password
+      - jwt-secret-key
+      - openai-api-key
+    volumes:
+      - backend-green-logs:/app/logs
+      - backend-green-uploads:/app/uploads
+      - shared-cache:/app/cache
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 15s
+      timeout: 10s
+    deploy:
+      mode: replicated
+      replicas: 0  # Start with 0 replicas - scale up during deployment
+      placement:
+        max_replicas_per_node: 3
+        constraints:
+          - node.labels.tier == application
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 5
+      update_config:
+        parallelism: 2
+        delay: 30s
+        order: start-first
+        failure_action: rollback
+        monitor: 60s
+        max_failure_ratio: 0.3
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 16G
+        reservations:
+          cpus: '4.0'
+          memory: 8G
+      labels:
+        - "hodos.role=backend-api"
+        - "hodos.deployment=green"
+        - "hodos.tier=application"
+        - "traefik.enable=false"  # Disabled by default
+    logging: *default-logging
+
+  # Frontend Application
+  hodos-frontend:
+    image: ${DOCKER_REGISTRY}/hodos-frontend:${FRONTEND_VERSION:-latest}
+    environment:
+      - NODE_ENV=production
+      - BUN_ENV=production
+      - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL}
+      - NEXT_TELEMETRY_DISABLED=1
+    networks:
+      - hodos-frontend-network
+      - hodos-monitoring-network
+    volumes:
+      - frontend-cache:/app/.next
+      - shared-static:/app/public/static
+    healthcheck:
+      <<: *default-healthcheck
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 20s
+      timeout: 10s
+    deploy:
+      mode: replicated
+      replicas: 4
+      placement:
+        max_replicas_per_node: 2
+        constraints:
+          - node.labels.tier == frontend
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+        max_attempts: 3
+      update_config:
+        parallelism: 2
+        delay: 30s
+        order: start-first
+        failure_action: rollback
+        monitor: 60s
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 8G
+        reservations:
+          cpus: '2.0'
+          memory: 4G
+      labels:
+        - "hodos.role=frontend"
+        - "hodos.tier=frontend"
+        - "traefik.enable=true"
+        - "traefik.http.routers.frontend.rule=Host(\`hodos.marketing\`) || Host(\`www.hodos.marketing\`)"
+        - "traefik.http.services.frontend.loadbalancer.server.port=3000"
+    logging: *default-logging
+
+  # Celery Workers for Background Task Processing
+  celery-workers:
+    image: ${DOCKER_REGISTRY}/hodos-backend:${BACKEND_VERSION:-latest}
+    command: >
+      celery -A core.celery_app worker
+      --loglevel=info
+      --concurrency=16
+      --max-tasks-per-child=500
+      --prefetch-multiplier=1
+      --optimization=fair
+      --queues=high_priority,default,low_priority,ai_agents,marketing_automation
+    environment:
+      - ENVIRONMENT=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-primary:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-master:6379
+      - REDIS_SENTINEL_HOSTS=redis-sentinel:26379
+      - CELERY_WORKER_TYPE=general
+    env_file:
+      - .env.production
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+      - hodos-cache-network
+    secrets:
+      - postgres-password
+      - redis-password
+      - openai-api-key
+    volumes:
+      - celery-logs:/app/logs
+      - shared-cache:/app/cache
+    healthcheck:
+      test: ["CMD", "celery", "-A", "core.celery_app", "inspect", "ping"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 60s
+    deploy:
+      mode: replicated
+      replicas: 8
+      placement:
+        max_replicas_per_node: 4
+        constraints:
+          - node.labels.tier == workers
+      restart_policy:
+        condition: on-failure
+        delay: 15s
+        max_attempts: 5
+      update_config:
+        parallelism: 2
+        delay: 60s
+        failure_action: rollback
+        monitor: 120s
+      resources:
+        limits:
+          cpus: '8.0'
+          memory: 12G
+        reservations:
+          cpus: '4.0'
+          memory: 6G
+      labels:
+        - "hodos.role=celery-worker"
+        - "hodos.tier=workers"
+    logging: *default-logging
+
+  # Celery Beat Scheduler
+  celery-beat:
+    image: ${DOCKER_REGISTRY}/hodos-backend:${BACKEND_VERSION:-latest}
+    command: >
+      celery -A core.celery_app beat
+      --loglevel=info
+      --pidfile=/tmp/celerybeat.pid
+      --schedule=/tmp/celerybeat-schedule
+    environment:
+      - ENVIRONMENT=production
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres-primary:5432/${POSTGRES_DB}
+      - REDIS_URL=redis://:${REDIS_PASSWORD}@redis-master:6379
+    env_file:
+      - .env.production
+    networks:
+      - hodos-backend-network
+      - hodos-database-network
+      - hodos-cache-network
+    secrets:
+      - postgres-password
+      - redis-password
+    volumes:
+      - celery-beat-data:/tmp
+      - celery-logs:/app/logs
+    deploy:
+      mode: replicated
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+        delay: 30s
+        max_attempts: 3
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+        reservations:
+          cpus: '0.5'
+          memory: 1G
+      labels:
+        - "hodos.role=celery-beat"
+    logging: *default-logging
+
+# Network definitions for service isolation and security
+networks:
+  hodos-frontend-network:
+    driver: overlay
+    attachable: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+    labels:
+      - "hodos.network=frontend"
+
+  hodos-backend-network:
+    driver: overlay
+    attachable: true
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24
+    labels:
+      - "hodos.network=backend"
+
+  hodos-database-network:
+    driver: overlay
+    attachable: false  # Internal only
+    ipam:
+      config:
+        - subnet: 172.30.2.0/24
+    labels:
+      - "hodos.network=database"
+
+  hodos-cache-network:
+    driver: overlay
+    attachable: false  # Internal only
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+    labels:
+      - "hodos.network=cache"
+
+  hodos-monitoring-network:
+    driver: overlay
+    attachable: true
+    ipam:
+      config:
+        - subnet: 172.30.4.0/24
+    labels:
+      - "hodos.network=monitoring"
+
+# Persistent volume definitions
+volumes:
+  postgres-primary-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/data/postgres-primary
+
+  postgres-primary-backups:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/backups/postgres-primary
+
+  postgres-primary-config:
+    driver: local
+
+  postgres-replica-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/data/postgres-replicas
+
+  redis-master-data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/data/redis-master
+
+  backend-blue-logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/logs/backend-blue
+
+  backend-blue-uploads:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/uploads/backend-blue
+
+  backend-green-logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/logs/backend-green
+
+  backend-green-uploads:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/uploads/backend-green
+
+  shared-cache:
+    driver: local
+
+  shared-static:
+    driver: local
+
+  frontend-cache:
+    driver: local
+
+  celery-logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/logs/celery
+
+  celery-beat-data:
+    driver: local
+
+  haproxy-config:
+    driver: local
+
+  ssl-certificates:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/hodos-enterprise/ssl
+
+# Configuration files for services
+configs:
+  postgresql-primary-conf:
+    external: true
+
+  postgresql-replica-conf:
+    external: true
+
+  redis-sentinel-conf:
+    external: true
+
+  haproxy-conf:
+    external: true
+
+# Secrets management
+secrets:
+  postgres-password:
+    external: true
+
+  postgres-replication-password:
+    external: true
+
+  redis-password:
+    external: true
+
+  jwt-secret-key:
+    external: true
+
+  openai-api-key:
+    external: true

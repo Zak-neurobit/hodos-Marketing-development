@@ -1,0 +1,102 @@
+version: '3.8'
+
+services:
+  redis-master:
+    image: redis:7-alpine
+    container_name: redis-master
+    ports:
+      - "6379:6379"
+    command: redis-server --requirepass ${REDIS_PASSWORD:-hodos2025secure}
+    volumes:
+      - redis-master-data:/data
+    networks:
+      - redis-net
+
+  redis-slave1:
+    image: redis:7-alpine
+    container_name: redis-slave1
+    ports:
+      - "6380:6379"
+    command: redis-server --slaveof redis-master 6379 --requirepass ${REDIS_PASSWORD:-hodos2025secure} --masterauth ${REDIS_PASSWORD:-hodos2025secure}
+    depends_on:
+      - redis-master
+    volumes:
+      - redis-slave1-data:/data
+    networks:
+      - redis-net
+
+  redis-slave2:
+    image: redis:7-alpine
+    container_name: redis-slave2
+    ports:
+      - "6381:6379"
+    command: redis-server --slaveof redis-master 6379 --requirepass ${REDIS_PASSWORD:-hodos2025secure} --masterauth ${REDIS_PASSWORD:-hodos2025secure}
+    depends_on:
+      - redis-master
+    volumes:
+      - redis-slave2-data:/data
+    networks:
+      - redis-net
+
+  redis-sentinel1:
+    image: redis:7-alpine
+    container_name: redis-sentinel1
+    ports:
+      - "26379:26379"
+    command: >
+      sh -c "echo 'port 26379
+      sentinel monitor mymaster redis-master 6379 2
+      sentinel auth-pass mymaster ${REDIS_PASSWORD:-hodos2025secure}
+      sentinel down-after-milliseconds mymaster 5000
+      sentinel parallel-syncs mymaster 1
+      sentinel failover-timeout mymaster 10000' > /etc/redis/sentinel.conf &&
+      redis-sentinel /etc/redis/sentinel.conf"
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+  redis-sentinel2:
+    image: redis:7-alpine
+    container_name: redis-sentinel2
+    ports:
+      - "26380:26379"
+    command: >
+      sh -c "echo 'port 26379
+      sentinel monitor mymaster redis-master 6379 2
+      sentinel auth-pass mymaster ${REDIS_PASSWORD:-hodos2025secure}
+      sentinel down-after-milliseconds mymaster 5000
+      sentinel parallel-syncs mymaster 1
+      sentinel failover-timeout mymaster 10000' > /etc/redis/sentinel.conf &&
+      redis-sentinel /etc/redis/sentinel.conf"
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+  redis-sentinel3:
+    image: redis:7-alpine
+    container_name: redis-sentinel3
+    ports:
+      - "26381:26379"
+    command: >
+      sh -c "echo 'port 26379
+      sentinel monitor mymaster redis-master 6379 2
+      sentinel auth-pass mymaster ${REDIS_PASSWORD:-hodos2025secure}
+      sentinel down-after-milliseconds mymaster 5000
+      sentinel parallel-syncs mymaster 1
+      sentinel failover-timeout mymaster 10000' > /etc/redis/sentinel.conf &&
+      redis-sentinel /etc/redis/sentinel.conf"
+    depends_on:
+      - redis-master
+    networks:
+      - redis-net
+
+networks:
+  redis-net:
+    driver: bridge
+
+volumes:
+  redis-master-data:
+  redis-slave1-data:
+  redis-slave2-data:

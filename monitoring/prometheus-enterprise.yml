@@ -1,0 +1,259 @@
+# ENTERPRISE DOMINATION PROMETHEUS CONFIGURATION
+# Ultimate monitoring for 1000+ law firms
+# Complete observability with predictive analytics
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'hodos-enterprise'
+    environment: 'production'
+    region: 'us-east-1'
+
+# Rule files for alerting
+rule_files:
+  - "/etc/prometheus/rules/*.yml"
+
+# Alertmanager configuration
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+          - alertmanager:9093
+
+# Scrape configurations for enterprise monitoring
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # HODOS Backend API Cluster
+  - job_name: 'hodos-backend-cluster'
+    static_configs:
+      - targets: 
+        - 'backend-1:8001'
+        - 'backend-2:8001' 
+        - 'backend-3:8001'
+    scrape_interval: 10s
+    metrics_path: /metrics
+    honor_labels: true
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+        regex: '([^:]+):.*'
+        replacement: '${1}'
+      - source_labels: [__address__]
+        target_label: backend_node
+        regex: 'backend-(\d+):.*'
+        replacement: 'node-${1}'
+
+  # HAProxy Load Balancer
+  - job_name: 'haproxy'
+    static_configs:
+      - targets: ['haproxy:8404']
+    scrape_interval: 15s
+    metrics_path: /stats/prometheus
+    honor_labels: true
+
+  # PostgreSQL Database Cluster
+  - job_name: 'postgres-primary'
+    static_configs:
+      - targets: ['postgres-primary:5432']
+    scrape_interval: 30s
+    metrics_path: /metrics
+    params:
+      target: ['postgres-primary:5432']
+
+  - job_name: 'postgres-replicas'
+    static_configs:
+      - targets: 
+        - 'postgres-read-replica-1:5432'
+        - 'postgres-read-replica-2:5432'
+    scrape_interval: 30s
+    metrics_path: /metrics
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: replica_id
+        regex: 'postgres-read-replica-(\d+):.*'
+        replacement: 'replica-${1}'
+
+  # Redis Cluster Monitoring
+  - job_name: 'redis-cluster'
+    static_configs:
+      - targets:
+        - 'redis-master:6379'
+        - 'redis-slave-1:6379'
+        - 'redis-slave-2:6379'
+    scrape_interval: 15s
+    metrics_path: /metrics
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: redis_role
+        regex: 'redis-(master|slave-\d+):.*'
+        replacement: '${1}'
+
+  # Redis Sentinel Monitoring
+  - job_name: 'redis-sentinel'
+    static_configs:
+      - targets:
+        - 'redis-sentinel-1:26379'
+        - 'redis-sentinel-2:26379'
+        - 'redis-sentinel-3:26379'
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Celery Workers
+  - job_name: 'celery-workers'
+    static_configs:
+      - targets:
+        - 'celery-worker-1:5555'
+        - 'celery-worker-2:5555'
+    scrape_interval: 20s
+    metrics_path: /metrics
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: worker_id
+        regex: 'celery-worker-(\d+):.*'
+        replacement: 'worker-${1}'
+
+  # Frontend Cluster
+  - job_name: 'frontend-cluster'
+    static_configs:
+      - targets:
+        - 'frontend-1:3000'
+        - 'frontend-2:3000'
+    scrape_interval: 30s
+    metrics_path: /api/metrics
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: frontend_node
+        regex: 'frontend-(\d+):.*'
+        replacement: 'node-${1}'
+
+  # System Monitoring (Node Exporter)
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets:
+        - 'node-exporter-1:9100'
+        - 'node-exporter-2:9100'
+        - 'node-exporter-3:9100'
+    scrape_interval: 15s
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: server
+        regex: 'node-exporter-(\d+):.*'
+        replacement: 'server-${1}'
+
+  # cAdvisor for Container Monitoring
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets:
+        - 'cadvisor:8080'
+    scrape_interval: 20s
+    metrics_path: /metrics
+    honor_labels: true
+
+  # Elasticsearch Cluster
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch:9200']
+    scrape_interval: 30s
+    metrics_path: /_prometheus/metrics
+
+  # Jaeger Tracing
+  - job_name: 'jaeger'
+    static_configs:
+      - targets: ['jaeger:14269']
+    scrape_interval: 30s
+    metrics_path: /metrics
+
+  # Custom Business Metrics
+  - job_name: 'hodos-business-metrics'
+    static_configs:
+      - targets: 
+        - 'backend-1:8001'
+        - 'backend-2:8001'
+        - 'backend-3:8001'
+    scrape_interval: 30s
+    metrics_path: /api/v1/metrics/business
+    honor_labels: true
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: 'hodos_law_firm_(.*)'
+        target_label: metric_type
+        replacement: 'law_firm_${1}'
+
+  # AI Agent Performance Monitoring
+  - job_name: 'hodos-ai-agents'
+    static_configs:
+      - targets:
+        - 'backend-1:8001'
+        - 'backend-2:8001'
+        - 'backend-3:8001'
+    scrape_interval: 60s
+    metrics_path: /api/v1/metrics/agents
+    honor_labels: true
+    metric_relabel_configs:
+      - source_labels: [agent_name]
+        target_label: ai_agent
+        regex: '(.+)'
+        replacement: '${1}'
+
+  # Marketing Campaign Performance
+  - job_name: 'hodos-campaign-metrics'
+    static_configs:
+      - targets:
+        - 'backend-1:8001'
+        - 'backend-2:8001'
+        - 'backend-3:8001'
+    scrape_interval: 300s  # 5 minutes for campaign data
+    metrics_path: /api/v1/metrics/campaigns
+    honor_labels: true
+
+  # Real-time Analytics
+  - job_name: 'hodos-realtime-analytics'
+    static_configs:
+      - targets:
+        - 'backend-1:8001'
+        - 'backend-2:8001'
+        - 'backend-3:8001'
+    scrape_interval: 10s
+    metrics_path: /api/v1/metrics/realtime
+    honor_labels: true
+
+# Remote write for long-term storage (optional)
+# remote_write:
+#   - url: "https://prometheus-remote-write.hodos.marketing/api/v1/write"
+#     basic_auth:
+#       username: "hodos-prometheus"
+#       password: "${PROMETHEUS_REMOTE_WRITE_PASSWORD}"
+#     queue_config:
+#       max_samples_per_send: 10000
+#       capacity: 20000
+#       max_backoff: 5s
+
+# Storage configuration for enterprise scale
+storage:
+  tsdb:
+    retention.time: 90d
+    retention.size: 100GB
+    wal-compression: true
+    max-block-duration: 2h
+    min-block-duration: 2h
+
+# Query engine tuning
+query:
+  max_concurrency: 20
+  timeout: 2m
+  max_samples: 50000000
+
+# Web interface configuration
+web:
+  enable_lifecycle: true
+  enable_admin_api: true
+  max_connections: 512
+  read_timeout: 30s
+  external_url: "https://prometheus.hodos.marketing"

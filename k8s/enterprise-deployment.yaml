@@ -1,0 +1,940 @@
+# HODOS Marketing Platform - Enterprise Kubernetes Deployment
+# Production-ready infrastructure for 100+ law firms with 99.9% uptime
+# Blue-Green deployment strategy with auto-scaling and high availability
+
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hodos-production
+  labels:
+    name: hodos-production
+    tier: enterprise
+    compliance: legal-ready
+
+---
+# ConfigMaps for application configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hodos-config
+  namespace: hodos-production
+data:
+  # Database settings optimized for 100+ law firms
+  POSTGRES_MAX_CONNECTIONS: "500"
+  POSTGRES_SHARED_BUFFERS: "2GB" 
+  POSTGRES_EFFECTIVE_CACHE_SIZE: "8GB"
+  POSTGRES_WORK_MEM: "32MB"
+  POSTGRES_MAINTENANCE_WORK_MEM: "512MB"
+  
+  # Redis cluster settings
+  REDIS_CLUSTER_MODE: "sentinel"
+  REDIS_MAX_MEMORY: "4gb"
+  REDIS_MAXMEMORY_POLICY: "allkeys-lru"
+  REDIS_SENTINEL_QUORUM: "2"
+  
+  # Application scaling settings
+  UVICORN_WORKERS: "8"
+  CELERY_WORKER_CONCURRENCY: "16"
+  CELERY_MAX_TASKS_PER_CHILD: "500"
+  
+  # Legal compliance settings
+  DATA_RETENTION_DAYS: "2555"  # 7 years for legal compliance
+  AUDIT_LOG_RETENTION: "3650"  # 10 years audit retention
+  ENCRYPTION_AT_REST: "true"
+  PII_ANONYMIZATION: "true"
+
+---
+# Secrets for sensitive configuration
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hodos-secrets
+  namespace: hodos-production
+type: Opaque
+stringData:
+  POSTGRES_PASSWORD: "$(openssl rand -base64 32)"
+  POSTGRES_REPLICATION_PASSWORD: "$(openssl rand -base64 32)"
+  REDIS_PASSWORD: "$(openssl rand -base64 32)"
+  JWT_SECRET_KEY: "$(openssl rand -base64 64)"
+  SECRET_KEY: "$(openssl rand -base64 64)"
+  OPENAI_API_KEY: "your-openai-api-key"
+  LANGSMITH_API_KEY: "your-langsmith-api-key"
+  GRAFANA_ADMIN_PASSWORD: "$(openssl rand -base64 16)"
+  ELASTICSEARCH_PASSWORD: "$(openssl rand -base64 16)"
+
+---
+# PostgreSQL StatefulSet - Primary Database
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-primary
+  namespace: hodos-production
+  labels:
+    app: postgres-primary
+    tier: database
+spec:
+  serviceName: postgres-primary-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-primary
+  template:
+    metadata:
+      labels:
+        app: postgres-primary
+        tier: database
+    spec:
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+      - name: postgres
+        image: postgres:16-alpine
+        env:
+        - name: POSTGRES_DB
+          value: "hodos_marketing"
+        - name: POSTGRES_USER
+          value: "hodos_user"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_REPLICATION_USER
+          value: "replicator"
+        - name: POSTGRES_REPLICATION_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_REPLICATION_PASSWORD
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        ports:
+        - containerPort: 5432
+          name: postgres
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/postgresql/data
+        - name: postgres-config
+          mountPath: /etc/postgresql/postgresql.conf
+          subPath: postgresql.conf
+        command:
+        - postgres
+        - -c
+        - config_file=/etc/postgresql/postgresql.conf
+        - -c
+        - max_connections=500
+        - -c
+        - shared_buffers=2GB
+        - -c
+        - effective_cache_size=8GB
+        - -c
+        - work_mem=32MB
+        - -c
+        - maintenance_work_mem=512MB
+        - -c
+        - checkpoint_completion_target=0.9
+        - -c
+        - wal_buffers=64MB
+        - -c
+        - max_wal_size=8GB
+        - -c
+        - min_wal_size=2GB
+        - -c
+        - log_min_duration_statement=500
+        - -c
+        - shared_preload_libraries=pg_stat_statements
+        livenessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pg_isready -U $POSTGRES_USER -d $POSTGRES_DB
+          initialDelaySeconds: 30
+          timeoutSeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pg_isready -U $POSTGRES_USER -d $POSTGRES_DB
+          initialDelaySeconds: 15
+          timeoutSeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2"
+          limits:
+            memory: "8Gi"
+            cpu: "4"
+      volumes:
+      - name: postgres-config
+        configMap:
+          name: postgres-config
+  volumeClaimTemplates:
+  - metadata:
+      name: postgres-storage
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "fast-ssd"
+      resources:
+        requests:
+          storage: 100Gi
+
+---
+# PostgreSQL Read Replica Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-read-replica
+  namespace: hodos-production
+  labels:
+    app: postgres-read-replica
+    tier: database
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: postgres-read-replica
+  template:
+    metadata:
+      labels:
+        app: postgres-read-replica
+        tier: database
+    spec:
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+      - name: postgres-replica
+        image: postgres:16-alpine
+        env:
+        - name: POSTGRES_DB
+          value: "hodos_marketing"
+        - name: POSTGRES_USER
+          value: "hodos_user"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_PASSWORD
+        - name: POSTGRES_PRIMARY_HOST
+          value: "postgres-primary-service"
+        - name: POSTGRES_PRIMARY_PORT
+          value: "5432"
+        - name: POSTGRES_REPLICATION_USER
+          value: "replicator"
+        - name: POSTGRES_REPLICATION_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_REPLICATION_PASSWORD
+        ports:
+        - containerPort: 5432
+          name: postgres
+        command:
+        - postgres
+        - -c
+        - hot_standby=on
+        - -c
+        - max_standby_streaming_delay=30s
+        - -c
+        - wal_receiver_status_interval=10s
+        - -c
+        - hot_standby_feedback=on
+        - -c
+        - max_connections=200
+        livenessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pg_isready -U $POSTGRES_USER -d $POSTGRES_DB
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pg_isready -U $POSTGRES_USER -d $POSTGRES_DB
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1"
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+
+---
+# Redis Master StatefulSet
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis-master
+  namespace: hodos-production
+  labels:
+    app: redis-master
+    tier: cache
+spec:
+  serviceName: redis-master-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-master
+  template:
+    metadata:
+      labels:
+        app: redis-master
+        tier: cache
+    spec:
+      securityContext:
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: REDIS_PASSWORD
+        ports:
+        - containerPort: 6379
+          name: redis
+        volumeMounts:
+        - name: redis-data
+          mountPath: /data
+        command:
+        - redis-server
+        - --requirepass
+        - $(REDIS_PASSWORD)
+        - --appendonly
+        - "yes"
+        - --appendfsync
+        - everysec
+        - --maxmemory
+        - 4gb
+        - --maxmemory-policy
+        - allkeys-lru
+        - --tcp-keepalive
+        - "300"
+        - --save
+        - "900 1"
+        - --save
+        - "300 10"
+        - --save
+        - "60 10000"
+        livenessProbe:
+          exec:
+            command:
+            - redis-cli
+            - --auth
+            - $(REDIS_PASSWORD)
+            - ping
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          exec:
+            command:
+            - redis-cli
+            - --auth
+            - $(REDIS_PASSWORD)
+            - ping
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1"
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+  volumeClaimTemplates:
+  - metadata:
+      name: redis-data
+    spec:
+      accessModes: ["ReadWriteOnce"]
+      storageClassName: "fast-ssd"
+      resources:
+        requests:
+          storage: 20Gi
+
+---
+# Redis Sentinel Deployment for High Availability
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis-sentinel
+  namespace: hodos-production
+  labels:
+    app: redis-sentinel
+    tier: cache
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: redis-sentinel
+  template:
+    metadata:
+      labels:
+        app: redis-sentinel
+        tier: cache
+    spec:
+      containers:
+      - name: sentinel
+        image: redis:7-alpine
+        env:
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: REDIS_PASSWORD
+        ports:
+        - containerPort: 26379
+          name: sentinel
+        volumeMounts:
+        - name: sentinel-config
+          mountPath: /etc/redis/sentinel.conf
+          subPath: sentinel.conf
+        command:
+        - redis-sentinel
+        - /etc/redis/sentinel.conf
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "0.1"
+          limits:
+            memory: "256Mi"
+            cpu: "0.5"
+      volumes:
+      - name: sentinel-config
+        configMap:
+          name: redis-sentinel-config
+
+---
+# Backend Application Deployment with Blue-Green strategy
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hodos-backend-blue
+  namespace: hodos-production
+  labels:
+    app: hodos-backend
+    version: blue
+    tier: application
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hodos-backend
+      version: blue
+  template:
+    metadata:
+      labels:
+        app: hodos-backend
+        version: blue
+        tier: application
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: backend
+        image: hodos-backend:latest
+        imagePullPolicy: Always
+        env:
+        - name: ENVIRONMENT
+          value: "production"
+        - name: DATABASE_URL
+          value: "postgresql://hodos_user:$(POSTGRES_PASSWORD)@postgres-primary-service:5432/hodos_marketing"
+        - name: DATABASE_READ_URL
+          value: "postgresql://hodos_user:$(POSTGRES_PASSWORD)@postgres-read-replica-service:5432/hodos_marketing"
+        - name: REDIS_URL
+          value: "redis://:$(REDIS_PASSWORD)@redis-master-service:6379"
+        - name: REDIS_SENTINEL_HOSTS
+          value: "redis-sentinel-service:26379"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_PASSWORD
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: REDIS_PASSWORD
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: JWT_SECRET_KEY
+        - name: SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: SECRET_KEY
+        - name: OPENAI_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: OPENAI_API_KEY
+        - name: LANGSMITH_API_KEY
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: LANGSMITH_API_KEY
+        ports:
+        - containerPort: 8001
+          name: http
+          protocol: TCP
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 60
+          periodSeconds: 30
+          timeoutSeconds: 10
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1"
+          limits:
+            memory: "4Gi"
+            cpu: "2"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp-volume
+          mountPath: /tmp
+        - name: logs-volume
+          mountPath: /app/logs
+      volumes:
+      - name: tmp-volume
+        emptyDir: {}
+      - name: logs-volume
+        emptyDir: {}
+
+---
+# Frontend Application Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hodos-frontend
+  namespace: hodos-production
+  labels:
+    app: hodos-frontend
+    tier: frontend
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: hodos-frontend
+  template:
+    metadata:
+      labels:
+        app: hodos-frontend
+        tier: frontend
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: frontend
+        image: hodos-frontend:latest
+        imagePullPolicy: Always
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: NEXT_PUBLIC_API_URL
+          value: "https://api.hodos.marketing"
+        ports:
+        - containerPort: 3000
+          name: http
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 15
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "0.5"
+          limits:
+            memory: "2Gi"
+            cpu: "1"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp-volume
+          mountPath: /tmp
+        - name: nextjs-cache
+          mountPath: /app/.next
+      volumes:
+      - name: tmp-volume
+        emptyDir: {}
+      - name: nextjs-cache
+        emptyDir: {}
+
+---
+# Celery Workers for Background Tasks
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: celery-workers
+  namespace: hodos-production
+  labels:
+    app: celery-workers
+    tier: workers
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: celery-workers
+  template:
+    metadata:
+      labels:
+        app: celery-workers
+        tier: workers
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+      - name: celery-worker
+        image: hodos-backend:latest
+        command:
+        - celery
+        - -A
+        - core.celery_app
+        - worker
+        - --loglevel=info
+        - --concurrency=8
+        - --max-tasks-per-child=1000
+        - --prefetch-multiplier=1
+        - --optimization=fair
+        env:
+        - name: DATABASE_URL
+          value: "postgresql://hodos_user:$(POSTGRES_PASSWORD)@postgres-primary-service:5432/hodos_marketing"
+        - name: REDIS_URL
+          value: "redis://:$(REDIS_PASSWORD)@redis-master-service:6379"
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: POSTGRES_PASSWORD
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: hodos-secrets
+              key: REDIS_PASSWORD
+        livenessProbe:
+          exec:
+            command:
+            - celery
+            - -A
+            - core.celery_app
+            - inspect
+            - ping
+          initialDelaySeconds: 60
+          periodSeconds: 60
+        resources:
+          requests:
+            memory: "1Gi"
+            cpu: "0.5"
+          limits:
+            memory: "3Gi"
+            cpu: "2"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          capabilities:
+            drop:
+            - ALL
+        volumeMounts:
+        - name: tmp-volume
+          mountPath: /tmp
+      volumes:
+      - name: tmp-volume
+        emptyDir: {}
+
+---
+# Services for application components
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-primary-service
+  namespace: hodos-production
+  labels:
+    app: postgres-primary
+spec:
+  selector:
+    app: postgres-primary
+  ports:
+  - port: 5432
+    targetPort: 5432
+    name: postgres
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-read-replica-service
+  namespace: hodos-production
+  labels:
+    app: postgres-read-replica
+spec:
+  selector:
+    app: postgres-read-replica
+  ports:
+  - port: 5432
+    targetPort: 5432
+    name: postgres
+  type: ClusterIP
+  sessionAffinity: None
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-master-service
+  namespace: hodos-production
+  labels:
+    app: redis-master
+spec:
+  selector:
+    app: redis-master
+  ports:
+  - port: 6379
+    targetPort: 6379
+    name: redis
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-sentinel-service
+  namespace: hodos-production
+  labels:
+    app: redis-sentinel
+spec:
+  selector:
+    app: redis-sentinel
+  ports:
+  - port: 26379
+    targetPort: 26379
+    name: sentinel
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hodos-backend-service
+  namespace: hodos-production
+  labels:
+    app: hodos-backend
+spec:
+  selector:
+    app: hodos-backend
+    version: blue  # Blue-Green deployment - switch between blue/green
+  ports:
+  - port: 8001
+    targetPort: 8001
+    name: http
+  type: ClusterIP
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hodos-frontend-service
+  namespace: hodos-production
+  labels:
+    app: hodos-frontend
+spec:
+  selector:
+    app: hodos-frontend
+  ports:
+  - port: 3000
+    targetPort: 3000
+    name: http
+  type: ClusterIP
+
+---
+# Horizontal Pod Autoscaler for Backend
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: hodos-backend-hpa
+  namespace: hodos-production
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: hodos-backend-blue
+  minReplicas: 3
+  maxReplicas: 20
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 50
+        periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 25
+        periodSeconds: 60
+
+---
+# Horizontal Pod Autoscaler for Frontend
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: hodos-frontend-hpa
+  namespace: hodos-production
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: hodos-frontend
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+
+---
+# Network Policy for Security
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hodos-network-policy
+  namespace: hodos-production
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          tier: application
+    - podSelector:
+        matchLabels:
+          tier: frontend
+    - podSelector:
+        matchLabels:
+          tier: monitoring
+  egress:
+  - to: []
+    ports:
+    - protocol: TCP
+      port: 53
+    - protocol: UDP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          tier: database
+    ports:
+    - protocol: TCP
+      port: 5432
+  - to:
+    - podSelector:
+        matchLabels:
+          tier: cache
+    ports:
+    - protocol: TCP
+      port: 6379
+    - protocol: TCP
+      port: 26379
+
+---
+# Pod Disruption Budget for High Availability
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hodos-backend-pdb
+  namespace: hodos-production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: hodos-backend
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: hodos-frontend-pdb
+  namespace: hodos-production
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: hodos-frontend

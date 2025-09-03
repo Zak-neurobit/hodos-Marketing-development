@@ -1,0 +1,277 @@
+# ENTERPRISE DOMINATION ALERTMANAGER CONFIGURATION
+# Intelligent alerting for 99.99% uptime guarantee
+# Predictive alerts for proactive issue resolution
+
+global:
+  # SMTP configuration for enterprise notifications
+  smtp_smarthost: '${SMTP_HOST}:${SMTP_PORT}'
+  smtp_from: 'alerts@hodos.marketing'
+  smtp_auth_username: '${SMTP_USERNAME}'
+  smtp_auth_password: '${SMTP_PASSWORD}'
+  smtp_require_tls: true
+
+# Inhibit rules to reduce alert noise
+inhibit_rules:
+  # Inhibit any warning-level alerts if the same alert is already critical
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'dev', 'instance']
+
+  # Inhibit database replica alerts if primary is down
+  - source_match:
+      alertname: 'PostgreSQLDown'
+      role: 'primary'
+    target_match:
+      alertname: 'PostgreSQLDown'
+      role: 'replica'
+
+  # Inhibit backend alerts if load balancer is down
+  - source_match:
+      alertname: 'HAProxyDown'
+    target_match:
+      alertname: 'BackendDown'
+
+# Route configuration for intelligent alert distribution
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 12h
+  receiver: 'enterprise-ops-team'
+  
+  routes:
+    # CRITICAL ALERTS - Immediate response required
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 10s
+      group_interval: 5s
+      repeat_interval: 1h
+      continue: true
+
+    # DATABASE ALERTS - DBA team
+    - match_re:
+        service: postgres.*|redis.*|elasticsearch.*
+      receiver: 'database-team'
+      group_by: ['alertname', 'instance']
+      group_wait: 30s
+      group_interval: 2m
+      repeat_interval: 4h
+
+    # APPLICATION ALERTS - Development team
+    - match_re:
+        service: backend.*|frontend.*|celery.*
+      receiver: 'development-team'
+      group_by: ['alertname', 'service']
+      group_wait: 30s
+      group_interval: 2m
+      repeat_interval: 6h
+
+    # INFRASTRUCTURE ALERTS - DevOps team
+    - match_re:
+        service: haproxy|nginx|node-exporter
+      receiver: 'devops-team'
+      group_by: ['alertname', 'instance']
+      group_wait: 60s
+      group_interval: 5m
+      repeat_interval: 8h
+
+    # BUSINESS ALERTS - Management team
+    - match_re:
+        alertname: .*Revenue.*|.*LawFirm.*|.*Campaign.*
+      receiver: 'management-team'
+      group_by: ['alertname']
+      group_wait: 300s  # 5 minutes
+      group_interval: 1h
+      repeat_interval: 24h
+
+    # SECURITY ALERTS - Security team
+    - match_re:
+        alertname: .*Security.*|.*Breach.*|.*Attack.*|.*Unauthorized.*
+      receiver: 'security-team'
+      group_wait: 5s
+      group_interval: 1s
+      repeat_interval: 30m
+      continue: true
+
+# Receiver definitions
+receivers:
+  # Default enterprise operations team
+  - name: 'enterprise-ops-team'
+    email_configs:
+      - to: 'ops-team@hodos.marketing'
+        subject: 'HODOS Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Severity: {{ .Labels.severity }}
+          Time: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+        headers:
+          X-Priority: 'high'
+
+  # Critical alerts - Multiple channels
+  - name: 'critical-alerts'
+    email_configs:
+      - to: 'critical-alerts@hodos.marketing'
+        subject: '🚨 CRITICAL ALERT: {{ .GroupLabels.alertname }}'
+        body: |
+          🚨 CRITICAL SYSTEM ALERT 🚨
+          
+          {{ range .Alerts }}
+          ⚠️  Alert: {{ .Annotations.summary }}
+          📋 Description: {{ .Annotations.description }}
+          🖥️  Instance: {{ .Labels.instance }}
+          📊 Severity: {{ .Labels.severity }}
+          ⏰ Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          🔗 Runbook: {{ .Annotations.runbook_url }}
+          {{ end }}
+          
+          Immediate action required for HODOS Enterprise system!
+        headers:
+          X-Priority: 'urgent'
+    slack_configs:
+      - api_url: '${SLACK_CRITICAL_WEBHOOK_URL}'
+        channel: '#critical-alerts'
+        title: '🚨 CRITICAL: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Instance:* {{ .Labels.instance }}
+          *Severity:* {{ .Labels.severity }}
+          *Started:* {{ .StartsAt.Format "15:04:05 UTC" }}
+          {{ end }}
+        send_resolved: true
+    pagerduty_configs:
+      - routing_key: '${PAGERDUTY_INTEGRATION_KEY}'
+        description: 'HODOS Critical Alert: {{ .GroupLabels.alertname }}'
+
+  # Database team alerts
+  - name: 'database-team'
+    email_configs:
+      - to: 'dba-team@hodos.marketing'
+        subject: 'HODOS DB Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Database Alert Details:
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Database: {{ .Labels.service }}
+          Instance: {{ .Labels.instance }}
+          Severity: {{ .Labels.severity }}
+          Description: {{ .Annotations.description }}
+          Runbook: {{ .Annotations.runbook_url }}
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+
+  # Development team alerts
+  - name: 'development-team'
+    email_configs:
+      - to: 'dev-team@hodos.marketing'
+        subject: 'HODOS App Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Application Alert:
+          
+          {{ range .Alerts }}
+          Service: {{ .Labels.service }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Severity: {{ .Labels.severity }}
+          Logs: https://kibana.hodos.marketing/app/logs/stream?logFilter=(query:(language:kuery,query:'container.name:{{ .Labels.service }}'))
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+    slack_configs:
+      - api_url: '${SLACK_DEV_WEBHOOK_URL}'
+        channel: '#dev-alerts'
+        title: 'App Alert: {{ .GroupLabels.alertname }}'
+
+  # DevOps team alerts
+  - name: 'devops-team'
+    email_configs:
+      - to: 'devops-team@hodos.marketing'
+        subject: 'HODOS Infrastructure Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Infrastructure Alert:
+          
+          {{ range .Alerts }}
+          Component: {{ .Labels.service }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Severity: {{ .Labels.severity }}
+          Grafana: https://grafana.hodos.marketing/d/infrastructure/infrastructure-overview
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+
+  # Management team alerts
+  - name: 'management-team'
+    email_configs:
+      - to: 'management@hodos.marketing'
+        subject: 'HODOS Business Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Business Metrics Alert:
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Impact: {{ .Annotations.description }}
+          Metric: {{ .Labels.alertname }}
+          Severity: {{ .Labels.severity }}
+          Dashboard: https://grafana.hodos.marketing/d/business/business-overview
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          {{ end }}
+
+  # Security team alerts
+  - name: 'security-team'
+    email_configs:
+      - to: 'security@hodos.marketing'
+        subject: '🔒 SECURITY ALERT: {{ .GroupLabels.alertname }}'
+        body: |
+          🔒 SECURITY ALERT 🔒
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Source: {{ .Labels.instance }}
+          Severity: {{ .Labels.severity }}
+          Security Dashboard: https://grafana.hodos.marketing/d/security/security-overview
+          Started: {{ .StartsAt.Format "2006-01-02 15:04:05 UTC" }}
+          
+          Immediate investigation required!
+          {{ end }}
+        headers:
+          X-Priority: 'urgent'
+    slack_configs:
+      - api_url: '${SLACK_SECURITY_WEBHOOK_URL}'
+        channel: '#security-alerts'
+        title: '🔒 SECURITY: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Source:* {{ .Labels.instance }}
+          *Severity:* {{ .Labels.severity }}
+          {{ end }}
+        send_resolved: true
+
+# Templates for custom alert formatting
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Global configuration
+global:
+  # The default webhook URL
+  webhook_url: 'https://hooks.hodos.marketing/alertmanager'
+  
+  # How long to wait before sending a notification again if it has already
+  # been sent successfully for an alert
+  repeat_interval: '12h'
+  
+  # The default group interval
+  group_interval: '5m'
+  
+  # How long to initially wait to send a notification for a group
+  group_wait: '30s'

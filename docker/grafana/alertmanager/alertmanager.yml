@@ -1,0 +1,247 @@
+global:
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'monitoring@hodos.com'
+  smtp_auth_username: '${SMTP_USER}'
+  smtp_auth_password: '${SMTP_PASSWORD}'
+  smtp_require_tls: true
+
+  slack_api_url: '${SLACK_WEBHOOK_URL}'
+
+  # Default notification template
+  resolve_timeout: 5m
+
+# Templates for custom notifications
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Routing tree for alerts
+route:
+  group_by: ['alertname', 'cluster', 'service']
+  group_wait: 10s
+  group_interval: 10s
+  repeat_interval: 1h
+  receiver: 'default-notifications'
+  
+  routes:
+    # Critical alerts - immediate notification
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 0s
+      repeat_interval: 5m
+      
+    # Business alerts - business team notification
+    - match_re:
+        category: '(business_performance|revenue_performance|lead_generation)'
+      receiver: 'business-alerts'
+      group_wait: 30s
+      repeat_interval: 30m
+      
+    # Platform alerts - platform team notification
+    - match_re:
+        category: '(platform_connectivity|rate_limiting|api_errors)'
+      receiver: 'platform-alerts'
+      group_wait: 15s
+      repeat_interval: 15m
+      
+    # Agent alerts - agent team notification
+    - match_re:
+        category: '(agent_performance|agent_health|agent_availability)'
+      receiver: 'agent-alerts'
+      group_wait: 30s
+      repeat_interval: 20m
+      
+    # System alerts - devops team notification
+    - match_re:
+        category: '(system_resources|service_availability|database|monitoring)'
+      receiver: 'system-alerts'
+      group_wait: 30s
+      repeat_interval: 15m
+
+# Inhibition rules - suppress certain alerts when others are firing
+inhibit_rules:
+  # Inhibit agent alerts if the entire backend is down
+  - source_match:
+      alertname: 'BackendServiceDown'
+    target_match_re:
+      category: 'agent_.*'
+    equal: ['cluster']
+    
+  # Inhibit platform alerts if multiple platforms are down (system-wide issue)
+  - source_match:
+      alertname: 'MultiplePlatformAPIsDown'
+    target_match_re:
+      alertname: 'Platform.*'
+    equal: ['cluster']
+    
+  # Inhibit memory warnings if CPU is critical (likely related)
+  - source_match:
+      alertname: 'SystemCPUCritical'
+    target_match:
+      alertname: 'SystemMemoryHigh'
+    equal: ['instance']
+
+# Alert receivers
+receivers:
+  # Default notification channel
+  - name: 'default-notifications'
+    email_configs:
+      - to: 'alerts@hodos.com'
+        subject: 'HODOS Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Labels: {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#alerts'
+        title: 'HODOS Alert: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Severity:* {{ .Labels.severity }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}
+
+  # Critical alerts - immediate multi-channel notification
+  - name: 'critical-alerts'
+    email_configs:
+      - to: 'critical@hodos.com,oncall@hodos.com'
+        subject: '🚨 CRITICAL HODOS Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          CRITICAL ALERT DETECTED
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Severity: {{ .Labels.severity }}
+          Category: {{ .Labels.category }}
+          Runbook: {{ .Annotations.runbook_url }}
+          
+          Labels: {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#critical-alerts'
+        color: 'danger'
+        title: '🚨 CRITICAL: {{ .GroupLabels.alertname }}'
+        text: |
+          <!channel> CRITICAL ALERT
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Category:* {{ .Labels.category }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}
+
+  # Business team alerts
+  - name: 'business-alerts'
+    email_configs:
+      - to: 'business-team@hodos.com'
+        subject: '💰 HODOS Business Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Business Performance Alert
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Impact: Business metrics affected
+          Runbook: {{ .Annotations.runbook_url }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#business-alerts'
+        color: 'warning'
+        title: '💰 Business Alert: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}
+
+  # Platform team alerts
+  - name: 'platform-alerts'
+    email_configs:
+      - to: 'platform-team@hodos.com'
+        subject: '🔌 HODOS Platform Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          Platform Integration Alert
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Platform: {{ .Labels.platform }}
+          Runbook: {{ .Annotations.runbook_url }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#platform-alerts'
+        color: '#FF9500'
+        title: '🔌 Platform Alert: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Platform:* {{ .Labels.platform }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}
+
+  # Agent team alerts
+  - name: 'agent-alerts'
+    email_configs:
+      - to: 'agent-team@hodos.com'
+        subject: '🤖 HODOS Agent Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          AI Agent Performance Alert
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Agent: {{ .Labels.agent_name }}
+          Category: {{ .Labels.agent_category }}
+          Runbook: {{ .Annotations.runbook_url }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#agent-alerts'
+        color: '#36C5F0'
+        title: '🤖 Agent Alert: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Agent:* {{ .Labels.agent_name }}
+          *Category:* {{ .Labels.agent_category }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}
+
+  # System/DevOps team alerts
+  - name: 'system-alerts'
+    email_configs:
+      - to: 'devops@hodos.com'
+        subject: '⚙️ HODOS System Alert: {{ .GroupLabels.alertname }}'
+        body: |
+          System Infrastructure Alert
+          
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Instance: {{ .Labels.instance }}
+          Runbook: {{ .Annotations.runbook_url }}
+          {{ end }}
+        
+    slack_configs:
+      - channel: '#system-alerts'
+        color: '#E01E5A'
+        title: '⚙️ System Alert: {{ .GroupLabels.alertname }}'
+        text: |
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Instance:* {{ .Labels.instance }}
+          *Runbook:* {{ .Annotations.runbook_url }}
+          {{ end }}

@@ -1,0 +1,198 @@
+groups:
+  - name: system_health_alerts
+    rules:
+      # System CPU High
+      - alert: SystemCPUHigh
+        expr: 100 - (avg(irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: system_resources
+        annotations:
+          summary: "System CPU usage high"
+          description: "System CPU usage is {{ $value }}%, exceeding 80% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/system-cpu-high"
+
+      # System CPU Critical
+      - alert: SystemCPUCritical
+        expr: 100 - (avg(irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 95
+        for: 2m
+        labels:
+          severity: critical
+          category: system_resources
+        annotations:
+          summary: "CRITICAL: System CPU usage critical"
+          description: "System CPU usage is {{ $value }}%, exceeding 95% critical threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/system-cpu-critical"
+
+      # System Memory High
+      - alert: SystemMemoryHigh
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: system_resources
+        annotations:
+          summary: "System memory usage high"
+          description: "System memory usage is {{ $value }}%, exceeding 80% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/system-memory-high"
+
+      # System Memory Critical
+      - alert: SystemMemoryCritical
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          category: system_resources
+        annotations:
+          summary: "CRITICAL: System memory usage critical"
+          description: "System memory usage is {{ $value }}%, exceeding 95% critical threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/system-memory-critical"
+
+      # Disk Space Low
+      - alert: DiskSpaceLow
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          category: disk_space
+        annotations:
+          summary: "Disk space low on {{ $labels.mountpoint }}"
+          description: "Disk usage is {{ $value }}% on {{ $labels.mountpoint }}, exceeding 80% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/disk-space-low"
+
+      # Disk Space Critical
+      - alert: DiskSpaceCritical
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+          category: disk_space
+        annotations:
+          summary: "CRITICAL: Disk space critical on {{ $labels.mountpoint }}"
+          description: "Disk usage is {{ $value }}% on {{ $labels.mountpoint }}, exceeding 95% critical threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/disk-space-critical"
+
+      # Backend Service Down
+      - alert: BackendServiceDown
+        expr: up{job="hodos-backend"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          category: service_availability
+        annotations:
+          summary: "HODOS backend service is down"
+          description: "The main HODOS backend service has been down for more than 30 seconds"
+          runbook_url: "https://docs.hodos.com/runbooks/backend-service-down"
+
+      # Database Connection Issues
+      - alert: DatabaseConnectionIssues
+        expr: up{job="hodos-database"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          category: database
+        annotations:
+          summary: "Database connection issues detected"
+          description: "Unable to connect to the database for more than 30 seconds"
+          runbook_url: "https://docs.hodos.com/runbooks/database-connection-issues"
+
+      # Redis Connection Issues
+      - alert: RedisConnectionIssues
+        expr: up{job="hodos-redis"} == 0
+        for: 1m
+        labels:
+          severity: warning
+          category: cache
+        annotations:
+          summary: "Redis connection issues detected"
+          description: "Unable to connect to Redis cache for more than 1 minute"
+          runbook_url: "https://docs.hodos.com/runbooks/redis-connection-issues"
+
+  - name: application_alerts
+    rules:
+      # High Request Latency
+      - alert: HighRequestLatency
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 2
+        for: 5m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "High request latency detected"
+          description: "95th percentile request latency is {{ $value }}s, exceeding 2 second threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-request-latency"
+
+      # High Error Rate
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) / rate(http_requests_total[5m]) * 100 > 5
+        for: 3m
+        labels:
+          severity: warning
+          category: error_rate
+        annotations:
+          summary: "High HTTP error rate detected"
+          description: "HTTP 5xx error rate is {{ $value }}%, exceeding 5% threshold"
+          runbook_url: "https://docs.hodos.com/runbooks/high-error-rate"
+
+      # Database Connection Pool Exhausted
+      - alert: DatabaseConnectionPoolExhausted
+        expr: hodos_database_connections_active / hodos_database_connections_max > 0.9
+        for: 2m
+        labels:
+          severity: critical
+          category: database
+        annotations:
+          summary: "Database connection pool nearly exhausted"
+          description: "Database connection pool is {{ $value | humanizePercentage }} utilized, approaching exhaustion"
+          runbook_url: "https://docs.hodos.com/runbooks/database-pool-exhausted"
+
+      # Queue Depth Critical
+      - alert: QueueDepthCritical
+        expr: hodos_queue_depth > 1000
+        for: 5m
+        labels:
+          severity: critical
+          category: queue_management
+        annotations:
+          summary: "Queue depth critical"
+          description: "Queue depth is {{ $value }}, indicating severe processing backlog"
+          runbook_url: "https://docs.hodos.com/runbooks/queue-depth-critical"
+
+  - name: monitoring_alerts
+    rules:
+      # Prometheus Target Down
+      - alert: PrometheusTargetDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: warning
+          category: monitoring
+        annotations:
+          summary: "Prometheus target {{ $labels.job }} is down"
+          description: "Prometheus cannot scrape {{ $labels.job }} for more than 1 minute"
+          runbook_url: "https://docs.hodos.com/runbooks/prometheus-target-down"
+
+      # Grafana Down
+      - alert: GrafanaDown
+        expr: up{job="grafana"} == 0
+        for: 2m
+        labels:
+          severity: warning
+          category: monitoring
+        annotations:
+          summary: "Grafana is down"
+          description: "Grafana monitoring dashboard has been down for more than 2 minutes"
+          runbook_url: "https://docs.hodos.com/runbooks/grafana-down"
+
+      # Alert Manager Down
+      - alert: AlertManagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          category: monitoring
+        annotations:
+          summary: "AlertManager is down"
+          description: "AlertManager has been down for more than 1 minute - alerts will not be sent"
+          runbook_url: "https://docs.hodos.com/runbooks/alertmanager-down"

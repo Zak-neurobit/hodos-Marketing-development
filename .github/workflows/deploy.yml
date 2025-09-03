@@ -1,0 +1,478 @@
+name: Deployment Pipeline
+
+on:
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    types:
+      - completed
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Environment to deploy to'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+        - staging
+        - production
+      rollback_version:
+        description: 'Version to rollback to (leave empty for normal deployment)'
+        required: false
+        type: string
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE_NAME: ${{ github.repository }}/backend
+  FRONTEND_IMAGE_NAME: ${{ github.repository }}/frontend
+
+jobs:
+  # ======================================
+  # DETERMINE DEPLOYMENT CONDITIONS
+  # ======================================
+  deployment-gate:
+    name: Deployment Gate
+    runs-on: ubuntu-latest
+    outputs:
+      should-deploy-staging: ${{ steps.conditions.outputs.should-deploy-staging }}
+      should-deploy-production: ${{ steps.conditions.outputs.should-deploy-production }}
+      is-rollback: ${{ steps.conditions.outputs.is-rollback }}
+      target-version: ${{ steps.conditions.outputs.target-version }}
+    
+    steps:
+    - name: Check deployment conditions
+      id: conditions
+      run: |
+        # Manual dispatch deployment
+        if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+          echo "Manual deployment triggered"
+          
+          if [[ "${{ github.event.inputs.rollback_version }}" != "" ]]; then
+            echo "is-rollback=true" >> $GITHUB_OUTPUT
+            echo "target-version=${{ github.event.inputs.rollback_version }}" >> $GITHUB_OUTPUT
+          else
+            echo "is-rollback=false" >> $GITHUB_OUTPUT
+            echo "target-version=${{ github.sha }}" >> $GITHUB_OUTPUT
+          fi
+          
+          if [[ "${{ github.event.inputs.environment }}" == "staging" ]]; then
+            echo "should-deploy-staging=true" >> $GITHUB_OUTPUT
+            echo "should-deploy-production=false" >> $GITHUB_OUTPUT
+          else
+            echo "should-deploy-staging=false" >> $GITHUB_OUTPUT
+            echo "should-deploy-production=true" >> $GITHUB_OUTPUT
+          fi
+        
+        # Automatic deployment after CI/CD success
+        elif [[ "${{ github.event_name }}" == "workflow_run" ]]; then
+          if [[ "${{ github.event.workflow_run.conclusion }}" == "success" ]]; then
+            echo "CI/CD pipeline succeeded"
+            echo "is-rollback=false" >> $GITHUB_OUTPUT
+            echo "target-version=${{ github.event.workflow_run.head_sha }}" >> $GITHUB_OUTPUT
+            
+            if [[ "${{ github.event.workflow_run.head_branch }}" == "main" ]]; then
+              echo "should-deploy-staging=false" >> $GITHUB_OUTPUT
+              echo "should-deploy-production=true" >> $GITHUB_OUTPUT
+            elif [[ "${{ github.event.workflow_run.head_branch }}" == "develop" ]]; then
+              echo "should-deploy-staging=true" >> $GITHUB_OUTPUT
+              echo "should-deploy-production=false" >> $GITHUB_OUTPUT
+            fi
+          else
+            echo "CI/CD pipeline failed - no deployment"
+            echo "should-deploy-staging=false" >> $GITHUB_OUTPUT
+            echo "should-deploy-production=false" >> $GITHUB_OUTPUT
+          fi
+        fi
+        
+        echo "Deployment conditions determined:"
+        echo "- Deploy to staging: $(echo "$should_deploy_staging")"
+        echo "- Deploy to production: $(echo "$should_deploy_production")"
+        echo "- Is rollback: $(echo "$is_rollback")"
+        echo "- Target version: $(echo "$target_version")"
+
+  # ======================================
+  # STAGING DEPLOYMENT
+  # ======================================
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    needs: deployment-gate
+    if: needs.deployment-gate.outputs.should-deploy-staging == 'true'
+    environment:
+      name: staging
+      url: https://staging.hodos-marketing.com
+    
+    concurrency:
+      group: staging-deployment
+      cancel-in-progress: false
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ needs.deployment-gate.outputs.target-version }}
+
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+
+    - name: Configure kubectl for staging
+      run: |
+        mkdir -p $HOME/.kube
+        echo "${{ secrets.STAGING_KUBE_CONFIG }}" | base64 --decode > $HOME/.kube/config
+        kubectl config set-context --current --namespace=hodos-staging
+
+    - name: Prepare deployment manifests
+      run: |
+        # Update image tags in Kubernetes manifests
+        TARGET_TAG="${{ needs.deployment-gate.outputs.target-version }}"
+        
+        sed -i "s|{{BACKEND_IMAGE}}|${{ env.REGISTRY }}/${{ env.BACKEND_IMAGE_NAME }}:${TARGET_TAG}|g" k8s/base/backend-deployment.yaml
+        sed -i "s|{{FRONTEND_IMAGE}}|${{ env.REGISTRY }}/${{ env.FRONTEND_IMAGE_NAME }}:${TARGET_TAG}|g" k8s/base/frontend-deployment.yaml
+        
+        # Apply staging-specific configurations
+        kubectl kustomize k8s/overlays/staging > staging-deployment.yaml
+
+    - name: Deploy to Staging
+      run: |
+        echo "🚀 Deploying to staging environment..."
+        kubectl apply -f staging-deployment.yaml
+        
+        # Wait for rollout to complete
+        kubectl rollout status deployment/backend-deployment --timeout=600s
+        kubectl rollout status deployment/frontend-deployment --timeout=600s
+        
+        echo "✅ Staging deployment completed"
+
+    - name: Run staging health checks
+      run: |
+        # Wait for services to be ready
+        sleep 30
+        
+        # Get staging URL
+        STAGING_URL="https://staging.hodos-marketing.com"
+        
+        # Health check backend
+        echo "Checking backend health..."
+        curl -f "${STAGING_URL}/api/health" || exit 1
+        
+        # Health check frontend
+        echo "Checking frontend health..."
+        curl -f "${STAGING_URL}/health" || exit 1
+        
+        echo "✅ Staging health checks passed"
+
+    - name: Run staging smoke tests
+      run: |
+        echo "Running staging smoke tests..."
+        # Add your staging-specific tests here
+        # Example: API tests, UI tests, integration tests
+        
+        STAGING_URL="https://staging.hodos-marketing.com"
+        
+        # Test critical endpoints
+        curl -f "${STAGING_URL}/api/campaigns" -H "Authorization: Bearer ${{ secrets.STAGING_API_TOKEN }}" || exit 1
+        curl -f "${STAGING_URL}/api/analytics/dashboard" -H "Authorization: Bearer ${{ secrets.STAGING_API_TOKEN }}" || exit 1
+        
+        echo "✅ Staging smoke tests passed"
+
+  # ======================================
+  # PRODUCTION DEPLOYMENT
+  # ======================================
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [deployment-gate, deploy-staging]
+    if: |
+      always() &&
+      needs.deployment-gate.outputs.should-deploy-production == 'true' &&
+      (needs.deploy-staging.result == 'success' || needs.deploy-staging.result == 'skipped')
+    
+    environment:
+      name: production
+      url: https://hodos-marketing.com
+    
+    concurrency:
+      group: production-deployment
+      cancel-in-progress: false
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ needs.deployment-gate.outputs.target-version }}
+
+    - name: Pre-deployment backup
+      run: |
+        echo "🔄 Creating pre-deployment backup..."
+        
+        # Backup current deployment state
+        kubectl get deployments -o yaml > backup-deployments-$(date +%Y%m%d-%H%M%S).yaml
+        kubectl get services -o yaml > backup-services-$(date +%Y%m%d-%H%M%S).yaml
+        kubectl get configmaps -o yaml > backup-configmaps-$(date +%Y%m%d-%H%M%S).yaml
+        
+        # Store current image tags for potential rollback
+        CURRENT_BACKEND_IMAGE=$(kubectl get deployment backend-deployment -o jsonpath='{.spec.template.spec.containers[0].image}')
+        CURRENT_FRONTEND_IMAGE=$(kubectl get deployment frontend-deployment -o jsonpath='{.spec.template.spec.containers[0].image}')
+        
+        echo "ROLLBACK_BACKEND_IMAGE=${CURRENT_BACKEND_IMAGE}" >> $GITHUB_ENV
+        echo "ROLLBACK_FRONTEND_IMAGE=${CURRENT_FRONTEND_IMAGE}" >> $GITHUB_ENV
+        
+        echo "✅ Backup completed"
+
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+
+    - name: Configure kubectl for production
+      run: |
+        mkdir -p $HOME/.kube
+        echo "${{ secrets.PRODUCTION_KUBE_CONFIG }}" | base64 --decode > $HOME/.kube/config
+        kubectl config set-context --current --namespace=hodos-production
+
+    - name: Prepare production deployment
+      run: |
+        TARGET_TAG="${{ needs.deployment-gate.outputs.target-version }}"
+        
+        # Update image tags
+        sed -i "s|{{BACKEND_IMAGE}}|${{ env.REGISTRY }}/${{ env.BACKEND_IMAGE_NAME }}:${TARGET_TAG}|g" k8s/base/backend-deployment.yaml
+        sed -i "s|{{FRONTEND_IMAGE}}|${{ env.REGISTRY }}/${{ env.FRONTEND_IMAGE_NAME }}:${TARGET_TAG}|g" k8s/base/frontend-deployment.yaml
+        
+        # Apply production-specific configurations
+        kubectl kustomize k8s/overlays/production > production-deployment.yaml
+
+    - name: Deploy to Production
+      id: production-deploy
+      run: |
+        echo "🚀 Starting production deployment..."
+        
+        if [[ "${{ needs.deployment-gate.outputs.is-rollback }}" == "true" ]]; then
+          echo "⚠️  Performing rollback deployment to version ${{ needs.deployment-gate.outputs.target-version }}"
+        else
+          echo "🔄 Performing standard deployment of version ${{ needs.deployment-gate.outputs.target-version }}"
+        fi
+        
+        # Apply new configuration
+        kubectl apply -f production-deployment.yaml
+        
+        # Wait for rollout with timeout
+        echo "Waiting for backend deployment..."
+        kubectl rollout status deployment/backend-deployment --timeout=900s
+        
+        echo "Waiting for frontend deployment..."
+        kubectl rollout status deployment/frontend-deployment --timeout=900s
+        
+        echo "✅ Production deployment completed"
+
+    - name: Post-deployment health checks
+      run: |
+        echo "🔍 Running production health checks..."
+        
+        # Wait for services to stabilize
+        sleep 60
+        
+        PROD_URL="https://hodos-marketing.com"
+        MAX_RETRIES=5
+        RETRY_COUNT=0
+        
+        while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+          echo "Health check attempt $((RETRY_COUNT + 1))..."
+          
+          if curl -f "${PROD_URL}/api/health" && curl -f "${PROD_URL}/health"; then
+            echo "✅ Production health checks passed"
+            break
+          else
+            RETRY_COUNT=$((RETRY_COUNT + 1))
+            if [ $RETRY_COUNT -eq $MAX_RETRIES ]; then
+              echo "❌ Production health checks failed after $MAX_RETRIES attempts"
+              exit 1
+            fi
+            echo "Retrying in 30 seconds..."
+            sleep 30
+          fi
+        done
+
+    - name: Production smoke tests
+      run: |
+        echo "🧪 Running production smoke tests..."
+        
+        PROD_URL="https://hodos-marketing.com"
+        
+        # Test critical production endpoints
+        curl -f "${PROD_URL}/api/campaigns" -H "Authorization: Bearer ${{ secrets.PRODUCTION_API_TOKEN }}" || exit 1
+        curl -f "${PROD_URL}/api/analytics/dashboard" -H "Authorization: Bearer ${{ secrets.PRODUCTION_API_TOKEN }}" || exit 1
+        curl -f "${PROD_URL}/api/billing/status" -H "Authorization: Bearer ${{ secrets.PRODUCTION_API_TOKEN }}" || exit 1
+        
+        echo "✅ Production smoke tests passed"
+
+    - name: Upload deployment artifacts
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: production-deployment-artifacts
+        path: |
+          backup-*.yaml
+          production-deployment.yaml
+        retention-days: 30
+
+  # ======================================
+  # POST-DEPLOYMENT MONITORING
+  # ======================================
+  post-deployment-monitoring:
+    name: Post-Deployment Monitoring
+    runs-on: ubuntu-latest
+    needs: [deploy-production, deploy-staging]
+    if: always() && (needs.deploy-production.result == 'success' || needs.deploy-staging.result == 'success')
+
+    steps:
+    - name: Setup monitoring
+      run: |
+        echo "📊 Setting up post-deployment monitoring..."
+        
+        # Determine which environment was deployed
+        if [[ "${{ needs.deploy-production.result }}" == "success" ]]; then
+          ENV="production"
+          URL="https://hodos-marketing.com"
+        else
+          ENV="staging"
+          URL="https://staging.hodos-marketing.com"
+        fi
+        
+        echo "DEPLOYED_ENV=${ENV}" >> $GITHUB_ENV
+        echo "DEPLOYED_URL=${URL}" >> $GITHUB_ENV
+
+    - name: Monitor deployment for 10 minutes
+      run: |
+        echo "👀 Monitoring $DEPLOYED_ENV deployment for 10 minutes..."
+        
+        END_TIME=$(($(date +%s) + 600)) # 10 minutes
+        CHECK_INTERVAL=30 # 30 seconds
+        
+        while [ $(date +%s) -lt $END_TIME ]; do
+          TIMESTAMP=$(date '+%Y-%m-%d %H:%M:%S')
+          
+          if curl -f "$DEPLOYED_URL/api/health" > /dev/null 2>&1; then
+            echo "[$TIMESTAMP] ✅ Health check passed"
+          else
+            echo "[$TIMESTAMP] ❌ Health check failed"
+            echo "🚨 Deployment appears to be failing - consider rollback"
+            exit 1
+          fi
+          
+          sleep $CHECK_INTERVAL
+        done
+        
+        echo "✅ 10-minute monitoring completed successfully"
+
+  # ======================================
+  # ROLLBACK CAPABILITY
+  # ======================================
+  rollback:
+    name: Emergency Rollback
+    runs-on: ubuntu-latest
+    if: failure() && (github.event_name == 'workflow_dispatch' || needs.deploy-production.result == 'failure')
+    needs: [deployment-gate, deploy-production]
+    environment:
+      name: production
+      url: https://hodos-marketing.com
+
+    steps:
+    - name: Set up kubectl
+      uses: azure/setup-kubectl@v3
+      with:
+        version: 'v1.28.0'
+
+    - name: Configure kubectl
+      run: |
+        mkdir -p $HOME/.kube
+        echo "${{ secrets.PRODUCTION_KUBE_CONFIG }}" | base64 --decode > $HOME/.kube/config
+        kubectl config set-context --current --namespace=hodos-production
+
+    - name: Perform rollback
+      run: |
+        echo "🔙 Performing emergency rollback..."
+        
+        # Rollback deployments to previous version
+        kubectl rollout undo deployment/backend-deployment
+        kubectl rollout undo deployment/frontend-deployment
+        
+        # Wait for rollback to complete
+        kubectl rollout status deployment/backend-deployment --timeout=600s
+        kubectl rollout status deployment/frontend-deployment --timeout=600s
+        
+        echo "✅ Rollback completed"
+
+    - name: Post-rollback verification
+      run: |
+        echo "🔍 Verifying rollback..."
+        
+        sleep 30
+        
+        if curl -f "https://hodos-marketing.com/api/health"; then
+          echo "✅ Rollback verification successful"
+        else
+          echo "❌ Rollback verification failed - manual intervention required"
+          exit 1
+        fi
+
+  # ======================================
+  # DEPLOYMENT NOTIFICATIONS
+  # ======================================
+  notify-deployment:
+    name: Deployment Notifications
+    runs-on: ubuntu-latest
+    needs: [deploy-staging, deploy-production, post-deployment-monitoring]
+    if: always()
+
+    steps:
+    - name: Determine deployment status
+      run: |
+        if [[ "${{ needs.deploy-production.result }}" == "success" ]]; then
+          echo "DEPLOYMENT_STATUS=production-success" >> $GITHUB_ENV
+          echo "DEPLOYMENT_MESSAGE=🎉 Production deployment successful!" >> $GITHUB_ENV
+        elif [[ "${{ needs.deploy-staging.result }}" == "success" ]]; then
+          echo "DEPLOYMENT_STATUS=staging-success" >> $GITHUB_ENV
+          echo "DEPLOYMENT_MESSAGE=✅ Staging deployment successful!" >> $GITHUB_ENV
+        else
+          echo "DEPLOYMENT_STATUS=failed" >> $GITHUB_ENV
+          echo "DEPLOYMENT_MESSAGE=❌ Deployment failed!" >> $GITHUB_ENV
+        fi
+
+    - name: Create deployment summary
+      run: |
+        echo "# Deployment Summary" > deployment-summary.md
+        echo "" >> deployment-summary.md
+        echo "**Status:** $DEPLOYMENT_STATUS" >> deployment-summary.md
+        echo "**Message:** $DEPLOYMENT_MESSAGE" >> deployment-summary.md
+        echo "**Version:** ${{ needs.deployment-gate.outputs.target-version }}" >> deployment-summary.md
+        echo "**Timestamp:** $(date)" >> deployment-summary.md
+        echo "" >> deployment-summary.md
+        echo "## Job Results" >> deployment-summary.md
+        echo "- Staging Deploy: ${{ needs.deploy-staging.result }}" >> deployment-summary.md
+        echo "- Production Deploy: ${{ needs.deploy-production.result }}" >> deployment-summary.md
+        echo "- Monitoring: ${{ needs.post-deployment-monitoring.result }}" >> deployment-summary.md
+
+    # Optional: Add notification integrations
+    # - name: Notify Slack
+    #   if: always()
+    #   uses: 8398a7/action-slack@v3
+    #   with:
+    #     status: ${{ env.DEPLOYMENT_STATUS }}
+    #     channel: '#deployments'
+    #     message: ${{ env.DEPLOYMENT_MESSAGE }}
+    #     webhook_url: ${{ secrets.SLACK_WEBHOOK }}
+
+    # - name: Notify Discord
+    #   if: always()
+    #   uses: sarisia/actions-status-discord@v1
+    #   with:
+    #     webhook: ${{ secrets.DISCORD_WEBHOOK }}
+    #     status: ${{ env.DEPLOYMENT_STATUS }}
+    #     description: ${{ env.DEPLOYMENT_MESSAGE }}
+
+    - name: Log final status
+      run: |
+        echo "$DEPLOYMENT_MESSAGE"
+        echo "Version ${{ needs.deployment-gate.outputs.target-version }} deployment process completed."

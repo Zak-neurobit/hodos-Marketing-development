@@ -1,0 +1,132 @@
+{
+  "timestamp": "2025-09-02T10:46:45.273117",
+  "summary": {
+    "passed": 0,
+    "failed": 14,
+    "total": 14
+  },
+  "tests": {
+    "Import FastAPI": {
+      "success": false,
+      "message": "Failed to import FastAPI",
+      "details": {
+        "error": "No module named 'fastapi'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273332"
+    },
+    "Import SQLAlchemy": {
+      "success": false,
+      "message": "Failed to import SQLAlchemy",
+      "details": {
+        "error": "No module named 'sqlalchemy'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273366"
+    },
+    "Import Redis": {
+      "success": false,
+      "message": "Failed to import Redis",
+      "details": {
+        "error": "No module named 'redis'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273397"
+    },
+    "Import Pydantic": {
+      "success": false,
+      "message": "Failed to import Pydantic",
+      "details": {
+        "error": "No module named 'pydantic'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273423"
+    },
+    "Import Uvicorn": {
+      "success": false,
+      "message": "Failed to import Uvicorn",
+      "details": {
+        "error": "No module named 'uvicorn'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273450"
+    },
+    "Import AsyncPG": {
+      "success": false,
+      "message": "Failed to import AsyncPG",
+      "details": {
+        "error": "No module named 'asyncpg'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273473"
+    },
+    "Import PostgreSQL Driver": {
+      "success": false,
+      "message": "Failed to import PostgreSQL Driver",
+      "details": {
+        "error": "No module named 'psycopg2'"
+      },
+      "timestamp": "2025-09-02T10:46:45.273497"
+    },
+    "Pydantic Models": {
+      "success": false,
+      "message": "Pydantic test failed",
+      "details": {
+        "error": "No module named 'pydantic'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 86, in test_pydantic_models\n    from pydantic import BaseModel, Field, ValidationError\nModuleNotFoundError: No module named 'pydantic'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.273868"
+    },
+    "FastAPI Basic": {
+      "success": false,
+      "message": "FastAPI basic test failed",
+      "details": {
+        "error": "No module named 'fastapi'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 129, in test_fastapi_basic\n    from fastapi import FastAPI\nModuleNotFoundError: No module named 'fastapi'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.273974"
+    },
+    "Environment Config": {
+      "success": false,
+      "message": "Config test failed",
+      "details": {
+        "error": "No module named 'pydantic'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 364, in test_environment_config\n    from core.config import Settings\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/core/config.py\", line 5, in <module>\n    from pydantic import Field, ValidationInfo, field_validator\nModuleNotFoundError: No module named 'pydantic'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.276754"
+    },
+    "Main App Import": {
+      "success": false,
+      "message": "Failed to import main app",
+      "details": {
+        "error": "No module named 'fastapi'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 424, in test_main_app_initialization\n    from main import app\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/main.py\", line 4, in <module>\n    from fastapi import FastAPI\nModuleNotFoundError: No module named 'fastapi'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.277409"
+    },
+    "Redis Import": {
+      "success": false,
+      "message": "Redis module import failed",
+      "details": {
+        "error": "No module named 'redis'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 168, in test_redis_connection\n    import redis.asyncio as redis\nModuleNotFoundError: No module named 'redis'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.277499"
+    },
+    "SQLAlchemy Basic": {
+      "success": false,
+      "message": "SQLAlchemy test failed",
+      "details": {
+        "error": "No module named 'aiosqlite'",
+        "traceback": "Traceback (most recent call last):\n  File \"/Users/williamvasquez/Documents/HODOS Marketing/backend/test_core_systems_diagnostic.py\", line 241, in test_sqlalchemy_basic\n    import aiosqlite  # noqa: F401\n    ^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'aiosqlite'\n"
+      },
+      "timestamp": "2025-09-02T10:46:45.277573"
+    },
+    "PostgreSQL Connection": {
+      "success": false,
+      "message": "No PostgreSQL connection successful",
+      "details": {
+        "attempted_urls": [
+          "postgresql+asyncpg://localhost:5432/hodos_dev",
+          "localhost:5432/hodos_dev",
+          "localhost:5432/hodos_marketing"
+        ]
+      },
+      "timestamp": "2025-09-02T10:46:45.277673"
+    }
+  }
+}

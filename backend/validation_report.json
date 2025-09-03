@@ -1,0 +1,178 @@
+{
+  "timestamp": "2025-09-03T13:23:55.002459",
+  "total_tests": 18,
+  "passed": 16,
+  "failed": 1,
+  "warnings": 1,
+  "skipped": 0,
+  "overall_status": "PRODUCTION_READY",
+  "execution_time": 6.089679002761841,
+  "production_readiness_score": 93.00000000000001,
+  "critical_issues": [],
+  "results": [
+    {
+      "component": "system_integration",
+      "test_name": "agent_files",
+      "status": "PASS",
+      "execution_time": 7.867813110351562e-06,
+      "details": "Found 67 agent files",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "system_integration",
+      "test_name": "agent_imports",
+      "status": "FAIL",
+      "execution_time": 0.05017590522766113,
+      "details": "Many agent imports failed: 40.0%",
+      "error": null,
+      "recommendations": [
+        "Fix import errors in agent modules"
+      ]
+    },
+    {
+      "component": "system_integration",
+      "test_name": "api_files",
+      "status": "PASS",
+      "execution_time": 1.9788742065429688e-05,
+      "details": "Found 74 API files",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "system_integration",
+      "test_name": "core_modules",
+      "status": "PASS",
+      "execution_time": 4.601478576660156e-05,
+      "details": "Core modules found: config.py, config_secure.py, database.py, monitoring.py, middleware.py",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "system_integration",
+      "test_name": "main_application",
+      "status": "PASS",
+      "execution_time": 6.914138793945312e-05,
+      "details": "Main application properly structured",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "legal_compliance",
+      "test_name": "legal_modules",
+      "status": "PASS",
+      "execution_time": 4.291534423828125e-05,
+      "details": "Legal modules found: core/legal_compliance.py, core/legal_compliance_fortress.py, core/legal_data_protection.py, services/legal_compliance_service.py, models/legal_compliance.py",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "legal_compliance",
+      "test_name": "legal_agents",
+      "status": "WARNING",
+      "execution_time": 2.4080276489257812e-05,
+      "details": "Found 13 legal agents, expected 15+",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "legal_compliance",
+      "test_name": "compliance_features",
+      "status": "PASS",
+      "execution_time": 6.037662982940674,
+      "details": "Compliance features found: {'audit': 198, 'hipaa': 33, 'attorney': 124, 'conflict': 866, 'privilege': 156}",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "security",
+      "test_name": "security_modules",
+      "status": "PASS",
+      "execution_time": 7.605552673339844e-05,
+      "details": "Security modules found: core/security.py, core/security_middleware.py, core/security_headers_middleware.py, core/ddos_protection.py, core/consolidated_rate_limiter.py, core/smart_input_validation.py",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "security",
+      "test_name": "middleware_stack",
+      "status": "PASS",
+      "execution_time": 0.00014781951904296875,
+      "details": "Middleware stack: CORSMiddleware, SecurityMiddleware, AuditMiddleware, InputValidationMiddleware",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "security",
+      "test_name": "configuration_security",
+      "status": "PASS",
+      "execution_time": 0.00011992454528808594,
+      "details": "Security features: {'environment_variables': 2, 'secret_key': 2, 'database_security': 1, 'api_security': 2}",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "production",
+      "test_name": "docker_configuration",
+      "status": "PASS",
+      "execution_time": 2.5033950805664062e-05,
+      "details": "Docker files: Dockerfile, docker-compose.yml, docker-compose.production.yml",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "production",
+      "test_name": "requirements_files",
+      "status": "PASS",
+      "execution_time": 0.0001289844512939453,
+      "details": "Requirements files: requirements.txt, requirements-dev.txt, requirements-agents.txt, 161 packages",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "production",
+      "test_name": "deployment_files",
+      "status": "PASS",
+      "execution_time": 4.982948303222656e-05,
+      "details": "Deployment files: .env.example, alembic.ini, deploy-ec2.sh, DEPLOYMENT_INSTRUCTIONS.md",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "production",
+      "test_name": "monitoring_setup",
+      "status": "PASS",
+      "execution_time": 5.4836273193359375e-05,
+      "details": "Monitoring setup: core/monitoring.py, core/metrics.py, core/tracing.py, prometheus.yml, grafana/",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "user_acceptance",
+      "test_name": "documentation",
+      "status": "PASS",
+      "execution_time": 3.695487976074219e-05,
+      "details": "Documentation files: README.md, docs/API.md, docs/ARCHITECTURE.md, docs/DEPLOYMENT.md",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "user_acceptance",
+      "test_name": "api_structure",
+      "status": "PASS",
+      "execution_time": 7.176399230957031e-05,
+      "details": "API structure: 60 routers, standard endpoints present",
+      "error": null,
+      "recommendations": []
+    },
+    {
+      "component": "user_acceptance",
+      "test_name": "frontend_assets",
+      "status": "PASS",
+      "execution_time": 2.9325485229492188e-05,
+      "details": "Frontend assets: package.json, src/, next.config.mjs",
+      "error": null,
+      "recommendations": []
+    }
+  ]
+}

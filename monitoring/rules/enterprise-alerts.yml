@@ -1,0 +1,364 @@
+# ENTERPRISE DOMINATION ALERTING RULES
+# Comprehensive monitoring for 99.99% uptime guarantee
+# Predictive and reactive alerts for complete system health
+
+groups:
+  # CRITICAL SYSTEM ALERTS
+  - name: critical-system-alerts
+    interval: 15s
+    rules:
+      # Backend API cluster health
+      - alert: BackendClusterDown
+        expr: up{job="hodos-backend-cluster"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: backend
+          team: devops
+        annotations:
+          summary: "HODOS Backend cluster node {{ $labels.instance }} is down"
+          description: "Backend API node {{ $labels.instance }} has been down for more than 30 seconds. This affects law firm operations!"
+          runbook_url: "https://docs.hodos.marketing/runbooks/backend-down"
+
+      # Database primary failure
+      - alert: PostgreSQLPrimaryDown
+        expr: up{job="postgres-primary"} == 0
+        for: 15s
+        labels:
+          severity: critical
+          service: postgres
+          role: primary
+          team: database
+        annotations:
+          summary: "PostgreSQL PRIMARY database is down"
+          description: "The primary PostgreSQL database is unreachable. This is a CRITICAL failure affecting all law firms!"
+          runbook_url: "https://docs.hodos.marketing/runbooks/postgres-primary-down"
+
+      # Redis master failure
+      - alert: RedisMasterDown
+        expr: up{job="redis-cluster", redis_role="master"} == 0
+        for: 30s
+        labels:
+          severity: critical
+          service: redis
+          role: master
+          team: database
+        annotations:
+          summary: "Redis MASTER is down"
+          description: "Redis master node is down. Cache operations and sessions are failing!"
+          runbook_url: "https://docs.hodos.marketing/runbooks/redis-master-down"
+
+      # Load balancer failure
+      - alert: HAProxyDown
+        expr: up{job="haproxy"} == 0
+        for: 10s
+        labels:
+          severity: critical
+          service: haproxy
+          team: devops
+        annotations:
+          summary: "HAProxy load balancer is down"
+          description: "The main load balancer is down. All traffic routing is affected!"
+          runbook_url: "https://docs.hodos.marketing/runbooks/haproxy-down"
+
+  # PERFORMANCE ALERTS
+  - name: performance-alerts
+    interval: 30s
+    rules:
+      # API response time degradation
+      - alert: HighAPIResponseTime
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="hodos-backend-cluster"}[5m])) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+          service: backend
+          team: development
+        annotations:
+          summary: "High API response times detected"
+          description: "95th percentile response time is {{ $value }}s, exceeding 500ms SLA for {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/high-response-time"
+
+      # Memory usage alerts
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          service: system
+          team: devops
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage is {{ $value }}% on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/high-memory"
+
+      # CPU usage alerts
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 10m
+        labels:
+          severity: warning
+          service: system
+          team: devops
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is {{ $value }}% on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/high-cpu"
+
+      # Disk space alerts
+      - alert: LowDiskSpace
+        expr: (1 - (node_filesystem_avail_bytes / node_filesystem_size_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          service: system
+          team: devops
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Disk usage is {{ $value }}% on {{ $labels.instance }} ({{ $labels.mountpoint }})"
+          runbook_url: "https://docs.hodos.marketing/runbooks/low-disk-space"
+
+  # DATABASE ALERTS
+  - name: database-alerts
+    interval: 60s
+    rules:
+      # PostgreSQL connection issues
+      - alert: PostgreSQLTooManyConnections
+        expr: pg_stat_database_numbackends / pg_settings_max_connections * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          service: postgres
+          team: database
+        annotations:
+          summary: "PostgreSQL connection usage high"
+          description: "PostgreSQL connection usage is {{ $value }}% on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/postgres-connections"
+
+      # Database replication lag
+      - alert: PostgreSQLReplicationLag
+        expr: pg_replication_lag_seconds > 300
+        for: 2m
+        labels:
+          severity: warning
+          service: postgres
+          role: replica
+          team: database
+        annotations:
+          summary: "PostgreSQL replication lag is high"
+          description: "Replication lag is {{ $value }} seconds on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/postgres-replication-lag"
+
+      # Redis memory usage
+      - alert: RedisHighMemoryUsage
+        expr: redis_memory_used_bytes / redis_memory_max_bytes * 100 > 90
+        for: 5m
+        labels:
+          severity: warning
+          service: redis
+          team: database
+        annotations:
+          summary: "Redis memory usage is high"
+          description: "Redis memory usage is {{ $value }}% on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/redis-memory"
+
+      # Database deadlocks
+      - alert: PostgreSQLDeadlocks
+        expr: rate(pg_stat_database_deadlocks[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: postgres
+          team: database
+        annotations:
+          summary: "PostgreSQL deadlocks detected"
+          description: "{{ $value }} deadlocks per second detected on {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/postgres-deadlocks"
+
+  # BUSINESS METRICS ALERTS
+  - name: business-alerts
+    interval: 300s  # 5 minutes
+    rules:
+      # Law firm onboarding rate drop
+      - alert: LowLawFirmOnboardingRate
+        expr: rate(hodos_law_firms_onboarded_total[1h]) < 0.1
+        for: 30m
+        labels:
+          severity: warning
+          service: business
+          team: management
+        annotations:
+          summary: "Law firm onboarding rate is low"
+          description: "Only {{ $value }} law firms onboarded per hour in the last 30 minutes"
+          runbook_url: "https://docs.hodos.marketing/runbooks/low-onboarding"
+
+      # Revenue drop alert
+      - alert: RevenueDropDetected
+        expr: rate(hodos_revenue_total[1h]) < rate(hodos_revenue_total[1h] offset 24h) * 0.8
+        for: 1h
+        labels:
+          severity: critical
+          service: business
+          team: management
+        annotations:
+          summary: "Significant revenue drop detected"
+          description: "Revenue rate is 20% below same time yesterday: {{ $value }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/revenue-drop"
+
+      # Campaign performance degradation
+      - alert: CampaignPerformanceDrop
+        expr: rate(hodos_campaign_conversions_total[1h]) < rate(hodos_campaign_conversions_total[1h] offset 24h) * 0.7
+        for: 2h
+        labels:
+          severity: warning
+          service: business
+          team: marketing
+        annotations:
+          summary: "Campaign conversion rate dropped significantly"
+          description: "Conversion rate is 30% below yesterday: {{ $value }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/campaign-performance"
+
+  # AI AGENT ALERTS
+  - name: ai-agent-alerts
+    interval: 60s
+    rules:
+      # AI agent error rate
+      - alert: HighAIAgentErrorRate
+        expr: rate(hodos_ai_agent_errors_total[5m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: ai-agents
+          team: development
+        annotations:
+          summary: "High error rate in AI agents"
+          description: "AI agent {{ $labels.agent_name }} error rate is {{ $value }}/sec"
+          runbook_url: "https://docs.hodos.marketing/runbooks/ai-agent-errors"
+
+      # AI agent response time
+      - alert: SlowAIAgentResponse
+        expr: histogram_quantile(0.95, rate(hodos_ai_agent_duration_seconds_bucket[5m])) > 30
+        for: 10m
+        labels:
+          severity: warning
+          service: ai-agents
+          team: development
+        annotations:
+          summary: "Slow AI agent response times"
+          description: "AI agent {{ $labels.agent_name }} 95th percentile response time is {{ $value }}s"
+          runbook_url: "https://docs.hodos.marketing/runbooks/slow-ai-agents"
+
+      # OpenAI API rate limits
+      - alert: OpenAIRateLimitApproaching
+        expr: hodos_openai_requests_remaining < 100
+        for: 1m
+        labels:
+          severity: warning
+          service: openai
+          team: development
+        annotations:
+          summary: "OpenAI rate limit approaching"
+          description: "Only {{ $value }} OpenAI requests remaining"
+          runbook_url: "https://docs.hodos.marketing/runbooks/openai-rate-limit"
+
+  # SECURITY ALERTS
+  - name: security-alerts
+    interval: 30s
+    rules:
+      # Suspicious request rate
+      - alert: SuspiciousRequestRate
+        expr: rate(http_requests_total[1m]) > 1000
+        for: 1m
+        labels:
+          severity: critical
+          service: security
+          team: security
+        annotations:
+          summary: "Suspiciously high request rate detected"
+          description: "Request rate is {{ $value }}/sec from {{ $labels.instance }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/ddos-attack"
+
+      # Failed authentication attempts
+      - alert: HighFailedAuthRate
+        expr: rate(hodos_auth_failures_total[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+          service: security
+          team: security
+        annotations:
+          summary: "High authentication failure rate"
+          description: "{{ $value }} failed auth attempts per second"
+          runbook_url: "https://docs.hodos.marketing/runbooks/auth-failures"
+
+      # SSL certificate expiry
+      - alert: SSLCertificateExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 86400 * 30
+        for: 1h
+        labels:
+          severity: warning
+          service: security
+          team: devops
+        annotations:
+          summary: "SSL certificate expiring soon"
+          description: "SSL certificate for {{ $labels.instance }} expires in {{ $value | humanizeDuration }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/ssl-expiry"
+
+  # INTEGRATION ALERTS
+  - name: integration-alerts
+    interval: 120s
+    rules:
+      # External API failures
+      - alert: ExternalAPIFailureRate
+        expr: rate(hodos_external_api_failures_total[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+          service: integrations
+          team: development
+        annotations:
+          summary: "High failure rate for external API {{ $labels.api_name }}"
+          description: "Failure rate is {{ $value }}/sec for {{ $labels.api_name }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/external-api-failures"
+
+      # Webhook delivery failures
+      - alert: WebhookDeliveryFailures
+        expr: rate(hodos_webhook_delivery_failures_total[10m]) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          service: webhooks
+          team: development
+        annotations:
+          summary: "High webhook delivery failure rate"
+          description: "Webhook failures: {{ $value }}/sec to {{ $labels.endpoint }}"
+          runbook_url: "https://docs.hodos.marketing/runbooks/webhook-failures"
+
+  # PREDICTIVE ALERTS
+  - name: predictive-alerts
+    interval: 300s
+    rules:
+      # Predict disk full in 4 hours
+      - alert: DiskSpaceWillBeFull
+        expr: predict_linear(node_filesystem_avail_bytes[1h], 4*3600) < 0
+        for: 30m
+        labels:
+          severity: warning
+          service: system
+          team: devops
+        annotations:
+          summary: "Disk will be full in ~4 hours"
+          description: "Based on current usage, disk {{ $labels.mountpoint }} on {{ $labels.instance }} will be full in 4 hours"
+          runbook_url: "https://docs.hodos.marketing/runbooks/disk-full-prediction"
+
+      # Predict memory exhaustion
+      - alert: MemoryWillBeExhausted
+        expr: predict_linear(node_memory_MemAvailable_bytes[30m], 2*3600) < 0
+        for: 15m
+        labels:
+          severity: critical
+          service: system
+          team: devops
+        annotations:
+          summary: "Memory will be exhausted in ~2 hours"
+          description: "Memory on {{ $labels.instance }} will be exhausted in 2 hours based on current trend"
+          runbook_url: "https://docs.hodos.marketing/runbooks/memory-exhaustion-prediction"
