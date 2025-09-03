@@ -19,7 +19,7 @@ router = APIRouter()
 class MFASetupRequest(BaseModel):
     """Request to setup MFA method."""
 
-    method: str = Field(..., regex="^(totp|sms|email|webauthn)$")
+    method: str = Field(..., pattern="^(totp|sms|email|webauthn)$")
     phone_number: str | None = None  # For SMS
 
 class MFAVerifySetupRequest(BaseModel):
@@ -32,12 +32,12 @@ class MFALoginRequest(BaseModel):
     """MFA verification during login."""
 
     code: str = Field(..., min_length=6, max_length=8)
-    method: str = Field(..., regex="^(totp|sms|email|backup_code|webauthn)$")
+    method: str = Field(..., pattern="^(totp|sms|email|backup_code|webauthn)$")
 
 class MFASendCodeRequest(BaseModel):
     """Request to send verification code."""
 
-    method: str = Field(..., regex="^(sms|email)$")
+    method: str = Field(..., pattern="^(sms|email)$")
 
 class MFAWebAuthnSetupRequest(BaseModel):
     """WebAuthn registration data."""

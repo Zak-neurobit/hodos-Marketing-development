@@ -32,7 +32,7 @@ router = APIRouter()
 class PlatformAccountConnect(BaseModel):
     """Connect new platform account."""
 
-    platform_type: str = Field(..., regex="^(bing|reddit|pinterest|snapchat|twitter)$")
+    platform_type: str = Field(..., pattern="^(bing|reddit|pinterest|snapchat|twitter)$")
     account_id: str
     account_name: str
     access_token: str

@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User, Workspace
 from services.gdpr_service import (
     ConsentType,
@@ -242,7 +242,7 @@ async def report_data_breach(
     occurred_at: datetime,
     detected_at: datetime,
     data_categories: list[DataCategory],
-    severity: str = Query(..., regex="^(low|medium|high|critical)$"),
+    severity: str = Query(..., pattern="^(low|medium|high|critical)$"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:

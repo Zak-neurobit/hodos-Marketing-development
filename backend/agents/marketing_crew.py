@@ -39,9 +39,10 @@ from sqlalchemy.orm import selectinload
 from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
 from core.config import settings
 from core.ai_service import AIService
-from core.database import get_session
+from core.database import get_db
 from models.campaign import Campaign, Platform, CampaignStatus
-from models.user import User, Workspace
+from models.user import User
+from models.workspace import Workspace
 
 
 class OrchestrationPattern(Enum):
@@ -123,7 +124,7 @@ class OrchestrationTask:
     error_message: Optional[str] = None
 
 
-class MarketingCrewAgent(BaseAgent, MarketingAgent):
+class MarketingCrewAgent(MarketingAgent):
     """
     🚀 REVOLUTIONARY MARKETING CREW ORCHESTRATION AGENT
     
@@ -1339,3 +1340,6 @@ class MarketingCrewAgent(BaseAgent, MarketingAgent):
 async def get_marketing_crew_agent(session: AsyncSession) -> MarketingCrewAgent:
     """Factory function to create a MarketingCrewAgent instance"""
     return MarketingCrewAgent(session)
+
+# Alias for backward compatibility
+MarketingCrew = MarketingCrewAgent

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agents.marketing_crew import MarketingCrew
+from agents.marketing_crew import MarketingCrewAgent
 from core.database import get_db
 from models import Campaign, User, Workspace
 
@@ -15,8 +15,8 @@ from .auth import get_current_user
 
 router = APIRouter()
 
-# Initialize the marketing crew
-marketing_crew = MarketingCrew()
+# Marketing crew will be initialized per request with session
+marketing_crew = None
 
 
 class CampaignAnalysisRequest(BaseModel):
@@ -76,7 +76,9 @@ async def analyze_campaign(
     task_id = f"analysis_{campaign.id}_{datetime.now(UTC).timestamp()}"
 
     def run_analysis():
-        result = marketing_crew.analyze_campaign(campaign_data)
+        # Create marketing crew with session for this request
+        crew = MarketingCrewAgent(db)
+        result = crew.analyze_campaign(campaign_data)
         # In production, store result in database or cache
         return result
 
@@ -121,7 +123,9 @@ async def monitor_campaigns(
     task_id = f"monitoring_{datetime.now(UTC).timestamp()}"
 
     def run_monitoring():
-        results = marketing_crew.monitor_campaigns(campaigns_data)
+        # Create marketing crew with session for this request
+        crew = MarketingCrewAgent(db)
+        results = crew.monitor_campaigns(campaigns_data)
         # In production, send alerts via email/slack/webhook
         return results
 
@@ -172,7 +176,9 @@ async def generate_optimization_plan(
     task_id = f"optimization_{workspace.id}_{datetime.now(UTC).timestamp()}"
 
     def generate_plan():
-        result = marketing_crew.generate_optimization_plan(workspace_data)
+        # Create marketing crew with session for this request
+        crew = MarketingCrewAgent(db)
+        result = crew.generate_optimization_plan(workspace_data)
         # In production, store result and notify user
         return result
 

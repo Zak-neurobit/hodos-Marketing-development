@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.cache import cache_endpoint
 from core.database import get_db
-from core.rate_limiter import RateLimitTier, rate_limiter
+from core.consolidated_rate_limiter import RateLimitTier, rate_limiter
 from models import User, Workspace
 from services.usage_analytics_service import (
     UsageMetric,

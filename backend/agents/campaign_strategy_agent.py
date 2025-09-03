@@ -34,9 +34,10 @@ from sqlalchemy.orm import selectinload
 from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
 from core.config import settings
 from core.ai_service import AIService
-from core.database import get_session
+from core.database import get_db
 from models.campaign import Campaign, Platform, CampaignStatus
-from models.user import User, Workspace
+from models.user import User
+from models.workspace import Workspace
 
 
 class StrategyType(Enum):
@@ -81,7 +82,7 @@ class CampaignObjective(Enum):
     REVENUE = "revenue"
 
 
-class CampaignStrategyAgent(BaseAgent, MarketingAgent):
+class CampaignStrategyAgent(MarketingAgent):
     """Advanced campaign strategy agent with comprehensive planning and optimization capabilities"""
 
     def __init__(self, session: AsyncSession):

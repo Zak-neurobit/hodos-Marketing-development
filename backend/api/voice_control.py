@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from api.workspaces import get_current_workspace
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from core.voice_control import voice_control_system, VoiceResponse
 from core.cache import cache_service
 from models import User, Workspace
@@ -443,7 +443,7 @@ async def test_wake_word_detection(
 @router.get("/analytics")
 @rate_limit(tier="premium")
 async def get_voice_usage_analytics(
-    period: str = Query("week", regex="^(day|week|month)$"),
+    period: str = Query("week", pattern="^(day|week|month)$"),
     current_user: User = Depends(get_current_user),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> Dict[str, Any]:

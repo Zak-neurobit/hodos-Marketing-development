@@ -35,7 +35,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
 # Removed circular import - AudioStrategistAgent will be imported when needed
-# from ml.models.audio_optimization import AudioOptimizationModel  # Optional ML model
 from models.audio_advertising import (
     AudioAnalytics,
     AudioCampaign,
@@ -45,13 +44,10 @@ from models.audio_advertising import (
     AudioPlatform,
     PodcastAdInsertion,
     SmartSpeakerCampaign,
-    # VoiceInteraction,  # TODO: Missing from audio_advertising.py
     VoiceSearchOptimization,
     VoiceStyle,
 )
-# from services.ai_generator import AIContentGenerator as AIContentService  # TODO: Module doesn't exist
 from services.ai_generator import AIContentGenerator as AIContentService
-# from services.realtime_service import RealtimeService  # TODO: Module doesn't exist
 from services.realtime_analytics_service import RealTimeAnalyticsService as RealtimeService
 
 
@@ -116,7 +112,8 @@ class AudioAdvertisingService:
         self.spotify_ads_base = "https://api.spotify.com/v1/ad-studio"
 
         # Initialize ML models
-        self.audio_optimizer = AudioOptimizationModel()
+        # TODO: Implement AudioOptimizationModel
+        self.audio_optimizer = None  # AudioOptimizationModel()
 
         # Audio processing settings
         self.audio_specs = {

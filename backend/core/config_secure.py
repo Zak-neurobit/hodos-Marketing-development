@@ -1,5 +1,4 @@
-"""Secure configuration management using environment variables.
-"""
+"""Secure configuration management using environment variables."""
 
 import secrets
 from functools import lru_cache
@@ -30,6 +29,9 @@ class Settings(BaseSettings):
     PASSWORD_REQUIRE_SPECIAL: bool = True
 
     # Rate Limiting
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_PER_MINUTE: int = 60
+    RATE_LIMIT_PER_HOUR: int = 1000
     RATE_LIMIT_REQUESTS: int = 100
     RATE_LIMIT_PERIOD: int = 60  # seconds
     LOGIN_RATE_LIMIT: int = 5
@@ -44,6 +46,9 @@ class Settings(BaseSettings):
 
     # Redis
     REDIS_URL: str = "redis://localhost:6379"
+    REDIS_HOST: str = "localhost"
+    REDIS_PORT: int = 6379
+    REDIS_PASSWORD: str | None = None
     REDIS_CACHE_TTL: int = 300  # 5 minutes
 
     # CORS

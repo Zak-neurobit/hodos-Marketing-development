@@ -1730,3 +1730,6 @@ def _{func_name}(*args, **kwargs) -> Dict[str, Any]:
 """)
 
 print(f"# Added {len([name for name in dir() if name.startswith('_{func_name[:20]}')])} helper functions")
+
+# Alias for backward compatibility
+AutonomousMarketingSystem = AutonomousMarketingSystemAgent

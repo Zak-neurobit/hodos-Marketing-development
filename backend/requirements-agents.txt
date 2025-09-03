@@ -1,3 +1,65 @@
-# AI Agents & Monitoring (separate install)
-# CrewAI removed - now using LangGraph (installed in main requirements.txt)
-gradio==5.41.1
+# Agent-Specific Dependencies
+# These are specialized packages for AI agents that may conflict with main requirements
+# Install separately if needed: pip install -r requirements-agents.txt
+
+# CrewAI for multi-agent orchestration (alternative to LangGraph)
+crewai==0.95.0
+crewai-tools==0.20.0
+
+# Specialized AI Tools
+anthropic==0.45.0
+google-generativeai==0.8.3
+cohere==5.14.0
+huggingface-hub==0.29.0
+transformers==4.49.0
+
+# Agent Memory & Persistence
+chromadb==0.5.27
+faiss-cpu==1.9.0.post1
+pinecone-client==5.4.0
+weaviate-client==4.10.1
+
+# Agent Communication & Orchestration
+autogen-agentchat==0.5.0
+semantic-kernel==1.26.0
+
+# Voice & Speech for Voice Agents
+azure-cognitiveservices-speech==1.45.0
+elevenlabs==1.17.0
+deepgram-sdk==3.10.0
+
+# Advanced NLP Tools
+spacy==3.8.4
+nltk==3.9.1
+textblob==0.18.0.post0
+
+# Computer Vision for Visual Agents
+torch==2.5.1
+torchvision==0.20.1
+ultralytics==8.3.67
+
+# Web Scraping for Research Agents
+playwright==1.51.0
+selenium==4.28.0
+beautifulsoup4==4.12.3
+scrapy==2.12.0
+
+# Financial & Trading Agents
+yfinance==0.2.56
+alpha-vantage==3.1.0
+ccxt==4.5.16
+
+# Social Media API SDKs
+tweepy==4.15.1
+instagrapi==2.3.4
+facebook-sdk==3.2.0
+
+# Document Processing
+pypdf2==3.1.1
+docx2txt==0.8
+python-docx==1.1.3
+openpyxl==3.2.1
+
+# Agent Testing & Simulation
+hypothesis==6.125.2
+locust==2.34.1

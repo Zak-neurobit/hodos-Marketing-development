@@ -1,64 +1,375 @@
+# GitHub Dependabot Configuration
+# Automates dependency updates for enhanced security and stability
+
 version: 2
 updates:
-  # Python dependencies
+  # ======================================
+  # BACKEND PYTHON DEPENDENCIES
+  # ======================================
   - package-ecosystem: "pip"
     directory: "/backend"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "daily"
+      time: "02:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 10
+    
+    # Dependency grouping for related updates
     groups:
-      python-dependencies:
+      # Core framework dependencies
+      fastapi-group:
         patterns:
-          - "*"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
+          - "fastapi"
+          - "uvicorn"
+          - "pydantic"
+          - "pydantic-settings"
+      
+      # Database dependencies
+      database-group:
+        patterns:
+          - "sqlalchemy"
+          - "alembic"
+          - "asyncpg"
+          - "psycopg2*"
+      
+      # AI/ML dependencies
+      ai-ml-group:
+        patterns:
+          - "openai"
+          - "langchain*"
+          - "langgraph*"
+          - "langsmith"
+          - "tiktoken"
+          - "numpy"
+          - "pandas"
+          - "scikit-learn"
+          - "matplotlib"
+      
+      # Security dependencies
+      security-group:
+        patterns:
+          - "python-jose*"
+          - "passlib*"
+          - "cryptography"
+          - "pyotp"
+          - "qrcode"
+      
+      # Testing dependencies
+      testing-group:
+        patterns:
+          - "pytest*"
+          - "httpx"
+          - "coverage"
+          - "locust"
+    
+    # Update strategies
+    versioning-strategy: "increase"
+    
+    # Custom labels for PRs
     labels:
       - "dependencies"
+      - "backend"
       - "python"
+      - "security"
     
-  # JavaScript dependencies
+    # Custom commit message
+    commit-message:
+      prefix: "deps(backend)"
+      prefix-development: "deps-dev(backend)"
+      include: "scope"
+    
+    # Review assignment
+    reviewers:
+      - "williamvasquez"
+    
+    # Auto-merge configuration (for minor/patch updates)
+    assignees:
+      - "williamvasquez"
+
+  # ======================================
+  # FRONTEND NODE.JS DEPENDENCIES
+  # ======================================
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
+      interval: "daily"
+      time: "02:30"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 10
+    
+    # Dependency grouping
     groups:
-      npm-dependencies:
+      # Next.js and React core
+      nextjs-group:
         patterns:
-          - "*"
-        exclude-patterns:
-          - "@types/*"
-      npm-types:
+          - "next"
+          - "react"
+          - "react-dom"
+      
+      # UI dependencies
+      ui-group:
         patterns:
+          - "@radix-ui/*"
+          - "lucide-react"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "tailwind-merge"
+          - "class-variance-authority"
+          - "clsx"
+      
+      # Development tools
+      dev-tools-group:
+        patterns:
+          - "typescript"
+          - "eslint*"
           - "@types/*"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
+          - "prettier*"
+          - "autoprefixer"
+          - "postcss"
+      
+      # Testing dependencies
+      testing-group:
+        patterns:
+          - "vitest*"
+          - "@vitest/*"
+          - "@testing-library/*"
+          - "@playwright/*"
+          - "jsdom"
+    
+    versioning-strategy: "increase"
+    
     labels:
       - "dependencies"
+      - "frontend"
       - "javascript"
+      - "security"
     
-  # GitHub Actions
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "monthly"
     commit-message:
-      prefix: "chore"
+      prefix: "deps(frontend)"
+      prefix-development: "deps-dev(frontend)"
       include: "scope"
-    labels:
-      - "dependencies"
-      - "github-actions"
     
-  # Docker
+    reviewers:
+      - "williamvasquez"
+    
+    assignees:
+      - "williamvasquez"
+
+  # ======================================
+  # DOCKER DEPENDENCIES
+  # ======================================
   - package-ecosystem: "docker"
     directory: "/backend"
     schedule:
-      interval: "monthly"
-    commit-message:
-      prefix: "chore"
-      include: "scope"
+      interval: "weekly"
+      day: "monday"
+      time: "03:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 5
+    
     labels:
       - "dependencies"
       - "docker"
+      - "backend"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(docker-backend)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "03:30"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 5
+    
+    labels:
+      - "dependencies"
+      - "docker"
+      - "frontend"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(docker-frontend)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  # ======================================
+  # GITHUB ACTIONS DEPENDENCIES
+  # ======================================
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "04:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 5
+    
+    groups:
+      # Core actions
+      core-actions:
+        patterns:
+          - "actions/*"
+      
+      # Docker actions
+      docker-actions:
+        patterns:
+          - "docker/*"
+      
+      # Security actions
+      security-actions:
+        patterns:
+          - "github/codeql-action*"
+          - "aquasecurity/*"
+          - "bridgecrewio/*"
+          - "gitleaks/*"
+          - "trufflesecurity/*"
+      
+      # Setup actions
+      setup-actions:
+        patterns:
+          - "*setup*"
+    
+    labels:
+      - "dependencies"
+      - "github-actions"
+      - "ci-cd"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(actions)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  # ======================================
+  # KUBERNETES MANIFESTS
+  # ======================================
+  - package-ecosystem: "docker"
+    directory: "/k8s"
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      time: "02:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 3
+    
+    labels:
+      - "dependencies"
+      - "kubernetes"
+      - "infrastructure"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(k8s)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  # ======================================
+  # TERRAFORM (if applicable)
+  # ======================================
+  - package-ecosystem: "terraform"
+    directory: "/infrastructure/terraform"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "02:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 3
+    
+    labels:
+      - "dependencies"
+      - "terraform"
+      - "infrastructure"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(terraform)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  # ======================================
+  # HELM CHARTS
+  # ======================================
+  - package-ecosystem: "docker"
+    directory: "/helm"
+    schedule:
+      interval: "weekly"
+      day: "friday"
+      time: "02:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 3
+    
+    labels:
+      - "dependencies"
+      - "helm"
+      - "infrastructure"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(helm)"
+    
+    reviewers:
+      - "williamvasquez"
+
+  # ======================================
+  # MOBILE DEPENDENCIES (React Native/Expo)
+  # ======================================
+  - package-ecosystem: "npm"
+    directory: "/mobile"
+    schedule:
+      interval: "weekly"
+      day: "saturday"
+      time: "02:00"
+      timezone: "America/New_York"
+    target-branch: "develop"
+    open-pull-requests-limit: 10
+    
+    groups:
+      # React Native core
+      react-native-group:
+        patterns:
+          - "react-native"
+          - "expo*"
+          - "@expo/*"
+      
+      # Navigation
+      navigation-group:
+        patterns:
+          - "@react-navigation/*"
+          - "react-navigation*"
+      
+      # UI components
+      ui-mobile-group:
+        patterns:
+          - "@react-native-community/*"
+          - "react-native-*"
+    
+    labels:
+      - "dependencies"
+      - "mobile"
+      - "react-native"
+      - "security"
+    
+    commit-message:
+      prefix: "deps(mobile)"
+    
+    reviewers:
+      - "williamvasquez"

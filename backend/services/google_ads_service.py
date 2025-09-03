@@ -1,5 +1,4 @@
-"""Google Ads API integration service.
-"""
+"""Google Ads API integration service."""
 
 import asyncio
 import json
@@ -121,13 +120,21 @@ class GoogleAdsService:
 
         # Set advertising channel and type
         if campaign.objective == "conversions":
-            campaign_obj.advertising_channel_type = client.enums.AdvertisingChannelTypeEnum.SEARCH
+            campaign_obj.advertising_channel_type = (
+                client.enums.AdvertisingChannelTypeEnum.SEARCH
+            )
         elif campaign.objective == "traffic":
-            campaign_obj.advertising_channel_type = client.enums.AdvertisingChannelTypeEnum.DISPLAY
+            campaign_obj.advertising_channel_type = (
+                client.enums.AdvertisingChannelTypeEnum.DISPLAY
+            )
         elif campaign.objective == "awareness":
-            campaign_obj.advertising_channel_type = client.enums.AdvertisingChannelTypeEnum.VIDEO
+            campaign_obj.advertising_channel_type = (
+                client.enums.AdvertisingChannelTypeEnum.VIDEO
+            )
         else:
-            campaign_obj.advertising_channel_type = client.enums.AdvertisingChannelTypeEnum.SEARCH
+            campaign_obj.advertising_channel_type = (
+                client.enums.AdvertisingChannelTypeEnum.SEARCH
+            )
 
         # Set budget
         budget_resource_name = await self._create_budget(
@@ -233,36 +240,54 @@ class GoogleAdsService:
         # Create ad based on type
         if ad.creative.ad_type == "search":
             # Responsive search ad
-            ad_obj.responsive_search_ad.headlines.extend([
-                self._create_ad_text_asset(client, ad.creative.title),
-                self._create_ad_text_asset(client, ad.creative.headline or ad.creative.title),
-                self._create_ad_text_asset(client, ad.creative.call_to_action or "Learn More"),
-            ])
+            ad_obj.responsive_search_ad.headlines.extend(
+                [
+                    self._create_ad_text_asset(client, ad.creative.title),
+                    self._create_ad_text_asset(
+                        client,
+                        ad.creative.headline or ad.creative.title,
+                    ),
+                    self._create_ad_text_asset(
+                        client, ad.creative.call_to_action or "Learn More"
+                    ),
+                ],
+            )
 
-            ad_obj.responsive_search_ad.descriptions.extend([
-                self._create_ad_text_asset(client, ad.creative.body[:90]),
-                self._create_ad_text_asset(client, ad.creative.description or ad.creative.body[:90]),
-            ])
+            ad_obj.responsive_search_ad.descriptions.extend(
+                [
+                    self._create_ad_text_asset(client, ad.creative.body[:90]),
+                    self._create_ad_text_asset(
+                        client,
+                        ad.creative.description or ad.creative.body[:90],
+                    ),
+                ]
+            )
 
             ad_obj.responsive_search_ad.path1 = "path1"
             ad_obj.responsive_search_ad.path2 = "path2"
 
         elif ad.creative.ad_type == "display":
             # Responsive display ad
-            ad_obj.responsive_display_ad.headlines.extend([
-                self._create_ad_text_asset(client, ad.creative.title),
-            ])
-
-            ad_obj.responsive_display_ad.long_headline = self._create_ad_text_asset(
-                client, ad.creative.headline or ad.creative.title,
+            ad_obj.responsive_display_ad.headlines.extend(
+                [
+                    self._create_ad_text_asset(client, ad.creative.title),
+                ],
             )
 
-            ad_obj.responsive_display_ad.descriptions.extend([
-                self._create_ad_text_asset(client, ad.creative.body[:90]),
-            ])
+            ad_obj.responsive_display_ad.long_headline = self._create_ad_text_asset(
+                client,
+                ad.creative.headline or ad.creative.title,
+            )
+
+            ad_obj.responsive_display_ad.descriptions.extend(
+                [
+                    self._create_ad_text_asset(client, ad.creative.body[:90]),
+                ],
+            )
 
             ad_obj.responsive_display_ad.business_name = self._create_ad_text_asset(
-                client, "Your Business",
+                client,
+                "Your Business",
             )
 
             # Add images if available
@@ -345,10 +370,22 @@ class GoogleAdsService:
         spend = Decimal(str(total_cost / 1000000))
 
         # Calculate derived metrics
-        cpc = Decimal(str(total_cost / total_clicks / 1000000)) if total_clicks > 0 else None
-        cpm = Decimal(str(total_cost / total_impressions * 1000 / 1000000)) if total_impressions > 0 else None
-        ctr = (total_clicks / total_impressions * 100) if total_impressions > 0 else None
-        conversion_rate = (total_conversions / total_clicks * 100) if total_clicks > 0 else None
+        cpc = (
+            Decimal(str(total_cost / total_clicks / 1000000))
+            if total_clicks > 0
+            else None
+        )
+        cpm = (
+            Decimal(str(total_cost / total_impressions * 1000 / 1000000))
+            if total_impressions > 0
+            else None
+        )
+        ctr = (
+            (total_clicks / total_impressions * 100) if total_impressions > 0 else None
+        )
+        conversion_rate = (
+            (total_conversions / total_clicks * 100) if total_clicks > 0 else None
+        )
 
         return CampaignMetrics(
             campaign_id=campaign_id,
@@ -383,7 +420,7 @@ class GoogleAdsService:
             ad_accounts = await db.execute(
                 select(AdAccount).where(
                     AdAccount.integration_id == integration.id,
-                    AdAccount.is_active == True,
+                    AdAccount.is_active,
                 ),
             )
 
@@ -527,7 +564,9 @@ class GoogleAdsService:
                     operation = client.get_type("AdGroupCriterionOperation")
                     criterion = operation.create
                     criterion.ad_group = ad_group_resource
-                    criterion.location.geo_target_constant = f"geoTargetConstants/{location_id}"
+                    criterion.location.geo_target_constant = (
+                        f"geoTargetConstants/{location_id}"
+                    )
                     operations.append(operation)
 
         # Keyword targeting (for search campaigns)
@@ -598,7 +637,11 @@ class GoogleAdsService:
 
         return ranges
 
-    async def _get_location_id(self, client: GoogleAdsClient, country_code: str) -> str | None:
+    async def _get_location_id(
+        self,
+        client: GoogleAdsClient,
+        country_code: str,
+    ) -> str | None:
         """Get Google Ads location ID for country code."""
         # Common country mappings
         country_map = {
@@ -709,10 +752,12 @@ class GoogleAdsService:
         errors = []
 
         for error in ex.failure.errors:
-            errors.append({
-                "error_code": error.error_code,
-                "message": error.message,
-            })
+            errors.append(
+                {
+                    "error_code": error.error_code,
+                    "message": error.message,
+                },
+            )
 
         raise Exception(f"Google Ads API error: {json.dumps(errors)}")
 
@@ -727,8 +772,22 @@ class GoogleAdsService:
         client = self._get_client(integration.refresh_token)
         googleads_service = client.get_service("GoogleAdsService")
 
+        # Validate date_range to prevent injection
+        if not isinstance(date_range, int) or date_range < 1 or date_range > 365:
+            raise ValueError("Invalid date_range: must be integer between 1 and 365")
+        
         end_date = datetime.now(UTC)
         start_date = end_date - timedelta(days=date_range)
+        
+        # Format dates safely - datetime objects can't contain injection payloads
+        start_date_str = start_date.strftime("%Y-%m-%d")
+        end_date_str = end_date.strftime("%Y-%m-%d")
+        
+        # Additional validation - ensure date format is correct
+        import re
+        date_pattern = r'^\d{4}-\d{2}-\d{2}$'
+        if not re.match(date_pattern, start_date_str) or not re.match(date_pattern, end_date_str):
+            raise ValueError("Invalid date format generated")
 
         query = f"""
             SELECT
@@ -740,8 +799,8 @@ class GoogleAdsService:
                 metrics.average_cpm,
                 metrics.ctr
             FROM customer
-            WHERE segments.date BETWEEN '{start_date.strftime("%Y-%m-%d")}'
-                AND '{end_date.strftime("%Y-%m-%d")}'
+            WHERE segments.date BETWEEN '{start_date_str}'
+                AND '{end_date_str}'
         """
 
         response = await asyncio.to_thread(
@@ -769,8 +828,12 @@ class GoogleAdsService:
             "conversions": total_conversions,
             "spend": total_cost / 1000000,
             "cpc": (total_cost / total_clicks / 1000000) if total_clicks > 0 else 0,
-            "cpm": (total_cost / total_impressions * 1000 / 1000000) if total_impressions > 0 else 0,
-            "ctr": (total_clicks / total_impressions * 100) if total_impressions > 0 else 0,
+            "cpm": (total_cost / total_impressions * 1000 / 1000000)
+            if total_impressions > 0
+            else 0,
+            "ctr": (total_clicks / total_impressions * 100)
+            if total_impressions > 0
+            else 0,
         }
 
 

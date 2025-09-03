@@ -5,10 +5,107 @@ Specialized in creating compelling email copy, subject lines, personalization, a
 
 import asyncio
 import json
-import re
-from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
-from decimal import Decimal
+import logging
+import statistics
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, List, Optional, Union, Tuple
+from enum import Enum
+from decimal import Decimal, ROUND_HALF_UP
+
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
+
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 try:
     from langchain.schema import AIMessage, HumanMessage
@@ -33,7 +130,7 @@ except ImportError:
         def invoke(self, messages):
             return AIMessage("Mock response")
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
@@ -78,22 +175,22 @@ class EmailCopyRequest(BaseModel):
     """Validated email copy generation request"""
     campaign_name: str = Field(..., min_length=1, max_length=200)
     target_audience: str = Field(..., min_length=1, max_length=500)
-    email_type: str = Field(..., regex="^(welcome|promotional|nurture|announcement|newsletter|abandoned_cart|re_engagement|product_update)$")
+    email_type: str = Field(..., pattern="^(welcome|promotional|nurture|announcement|newsletter|abandoned_cart|re_engagement|product_update)$")
     tone: str = Field(default="friendly", max_length=50)
     primary_goal: str = Field(..., min_length=1, max_length=300)
     key_points: List[str] = Field(..., min_items=1, max_items=8)
     call_to_action: Optional[str] = Field(None, max_length=200)
     brand_voice: Optional[Dict[str, Any]] = None
-    personalization_level: str = Field(default="medium", regex="^(low|medium|high)$")
+    personalization_level: str = Field(default="medium", pattern="^(low|medium|high)$")
     
-    @validator('tone')
+    @field_validator('tone')
     def validate_tone(cls, v):
         allowed_tones = ['friendly', 'professional', 'casual', 'urgent', 'empathetic', 'authoritative', 'conversational', 'enthusiastic']
         if v not in allowed_tones:
             raise ValueError(f"Tone must be one of: {', '.join(allowed_tones)}")
         return v
     
-    @validator('key_points')
+    @field_validator('key_points')
     def sanitize_key_points(cls, v):
         # Sanitize key points - remove excessive special characters
         sanitized = [re.sub(r'[^\w\s\-\.,!?:;]', '', point.strip()) for point in v]
@@ -105,13 +202,13 @@ class SubjectLineRequest(BaseModel):
     campaign_name: str = Field(..., min_length=1, max_length=200)
     email_content: str = Field(..., min_length=1, max_length=3000)
     target_audience: str = Field(..., min_length=1, max_length=500)
-    subject_line_type: str = Field(default="curiosity", regex="^(curiosity|benefit|urgency|question|personalized|announcement|emotional)$")
+    subject_line_type: str = Field(default="curiosity", pattern="^(curiosity|benefit|urgency|question|personalized|announcement|emotional)$")
     max_length: int = Field(default=50, ge=10, le=100)
     avoid_spam_words: bool = Field(default=True)
     include_emoji: bool = Field(default=False)
     personalization_token: Optional[str] = Field(None, max_length=50)
     
-    @validator('personalization_token')
+    @field_validator('personalization_token')
     def sanitize_personalization_token(cls, v):
         if v:
             # Only allow alphanumeric and underscores for tokens
@@ -124,12 +221,12 @@ class PersonalizationRequest(BaseModel):
     """Request for email personalization"""
     email_content: str = Field(..., min_length=1, max_length=5000)
     recipient_data: Dict[str, Any] = Field(..., min_items=1)
-    personalization_level: str = Field(default="medium", regex="^(basic|medium|advanced|dynamic)$")
+    personalization_level: str = Field(default="medium", pattern="^(basic|medium|advanced|dynamic)$")
     available_tokens: List[str] = Field(default=[], max_items=20)
     fallback_values: Optional[Dict[str, str]] = None
     segment_specific: bool = Field(default=False)
     
-    @validator('recipient_data')
+    @field_validator('recipient_data')
     def validate_recipient_data(cls, v):
         # Validate that recipient data doesn't contain sensitive info
         sensitive_fields = ['password', 'ssn', 'credit_card', 'bank_account']
@@ -138,7 +235,7 @@ class PersonalizationRequest(BaseModel):
                 raise ValueError(f"Recipient data cannot contain sensitive field: {field}")
         return v
     
-    @validator('available_tokens')
+    @field_validator('available_tokens')
     def sanitize_tokens(cls, v):
         if v:
             sanitized = [re.sub(r'[^\w]', '', token.strip()) for token in v]
@@ -152,10 +249,10 @@ class DeliverabilityRequest(BaseModel):
     subject_line: str = Field(..., min_length=1, max_length=100)
     sender_domain: Optional[str] = Field(None, max_length=100)
     target_providers: List[str] = Field(default=["gmail", "outlook", "yahoo"], min_items=1, max_items=10)
-    content_type: str = Field(default="html", regex="^(html|text|mixed)$")
+    content_type: str = Field(default="html", pattern="^(html|text|mixed)$")
     check_spam_score: bool = Field(default=True)
     
-    @validator('sender_domain')
+    @field_validator('sender_domain')
     def validate_sender_domain(cls, v):
         if v:
             # Basic domain validation
@@ -164,7 +261,7 @@ class DeliverabilityRequest(BaseModel):
                 raise ValueError("Invalid sender domain format")
         return v
     
-    @validator('target_providers')
+    @field_validator('target_providers')
     def validate_providers(cls, v):
         allowed_providers = ['gmail', 'outlook', 'yahoo', 'hotmail', 'aol', 'icloud', 'protonmail', 'other']
         for provider in v:
@@ -176,16 +273,16 @@ class DeliverabilityRequest(BaseModel):
 class EmailSequenceRequest(BaseModel):
     """Request for email sequence creation"""
     sequence_name: str = Field(..., min_length=1, max_length=200)
-    sequence_type: str = Field(..., regex="^(welcome|nurture|sales|onboarding|re_engagement|product_education|abandoned_cart)$")
+    sequence_type: str = Field(..., pattern="^(welcome|nurture|sales|onboarding|re_engagement|product_education|abandoned_cart)$")
     target_audience: str = Field(..., min_length=1, max_length=500)
     sequence_length: int = Field(..., ge=2, le=15)
-    email_frequency: str = Field(default="daily", regex="^(immediate|daily|every_2_days|weekly|bi_weekly)$")
+    email_frequency: str = Field(default="daily", pattern="^(immediate|daily|every_2_days|weekly|bi_weekly)$")
     primary_goal: str = Field(..., min_length=1, max_length=300)
     product_info: Optional[str] = Field(None, max_length=1000)
     brand_voice: Optional[Dict[str, Any]] = None
     include_automation_triggers: bool = Field(default=True)
     
-    @validator('sequence_length')
+    @field_validator('sequence_length')
     def validate_sequence_length(cls, v):
         # Different sequence types have different optimal lengths
         type_limits = {

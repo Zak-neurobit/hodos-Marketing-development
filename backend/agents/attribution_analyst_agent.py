@@ -34,13 +34,14 @@ from sqlalchemy.orm import selectinload
 from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
 from core.config import settings
 from core.ai_service import AIService
-from core.database import get_session
+from core.database import get_db
 from models.attribution import (
     TouchPoint, CustomerJourney, Conversion, AttributionModel, 
     ChannelPerformance, TouchPointType, ConversionType
 )
 from models.campaign import Campaign, Platform
-from models.user import User, Workspace
+from models.user import User
+from models.workspace import Workspace
 
 
 class AttributionModelType(Enum):
@@ -77,7 +78,7 @@ class JourneyInsight(Enum):
     TOUCHPOINT_SEQUENCES = "touchpoint_sequences"
 
 
-class AttributionAnalystAgent(BaseAgent, MarketingAgent):
+class AttributionAnalystAgent(MarketingAgent):
     """Advanced attribution analyst agent with comprehensive attribution modeling capabilities"""
 
     def __init__(self, session: AsyncSession):

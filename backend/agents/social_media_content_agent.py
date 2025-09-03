@@ -5,10 +5,107 @@ Generates and manages social media content across multiple platforms with compre
 
 import asyncio
 import json
-import re
-from datetime import datetime, UTC, timedelta
-from typing import Dict, List, Any, Optional, Union
-from decimal import Decimal
+import logging
+import statistics
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, List, Optional, Union, Tuple
+from enum import Enum
+from decimal import Decimal, ROUND_HALF_UP
+
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
+
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 try:
     from langchain.schema import AIMessage, HumanMessage
@@ -33,7 +130,7 @@ except ImportError:
         def invoke(self, messages):
             return AIMessage("Mock response")
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
@@ -75,7 +172,7 @@ logger = logging.getLogger(__name__)
 class SocialPostRequest(BaseModel):
     """Validated social media post request"""
     platform: str = Field(..., min_length=1, max_length=50)
-    content_type: str = Field(default="post", regex="^(post|story|reel|carousel|video)$")
+    content_type: str = Field(default="post", pattern="^(post|story|reel|carousel|video)$")
     topic: str = Field(..., min_length=1, max_length=500)
     tone: str = Field(default="engaging", max_length=50)
     target_audience: Optional[str] = Field(None, max_length=500)
@@ -84,7 +181,8 @@ class SocialPostRequest(BaseModel):
     brand_voice: Optional[Dict[str, Any]] = None
     character_limit: Optional[int] = Field(None, gt=0, le=10000)
     
-    @validator('platform')
+    @field_validator('platform')
+    @classmethod
     def validate_platform(cls, v):
         allowed_platforms = [
             'facebook', 'instagram', 'twitter', 'linkedin', 'tiktok', 'youtube', 
@@ -104,7 +202,8 @@ class HashtagRequest(BaseModel):
     target_audience: Optional[str] = Field(None, max_length=300)
     include_trending: bool = Field(default=True)
     
-    @validator('platform')
+    @field_validator('platform')
+    @classmethod
     def validate_platform(cls, v):
         allowed_platforms = [
             'instagram', 'twitter', 'tiktok', 'linkedin', 'facebook'
@@ -116,14 +215,15 @@ class HashtagRequest(BaseModel):
 
 class ContentCalendarRequest(BaseModel):
     """Request for content calendar generation"""
-    start_date: str = Field(..., regex=r'^\d{4}-\d{2}-\d{2}$')
-    end_date: str = Field(..., regex=r'^\d{4}-\d{2}-\d{2}$')
+    start_date: str = Field(..., pattern=r'^\d{4}-\d{2}-\d{2}$')
+    end_date: str = Field(..., pattern=r'^\d{4}-\d{2}-\d{2}$')
     platforms: List[str] = Field(..., min_items=1, max_items=10)
     posts_per_day: int = Field(default=2, ge=1, le=10)
     content_themes: Optional[List[str]] = Field(None, max_items=20)
     business_type: Optional[str] = Field(None, max_length=100)
     
-    @validator('platforms')
+    @field_validator('platforms')
+    @classmethod
     def validate_platforms(cls, v):
         allowed_platforms = [
             'facebook', 'instagram', 'twitter', 'linkedin', 'tiktok', 'youtube'
@@ -133,7 +233,8 @@ class ContentCalendarRequest(BaseModel):
                 raise ValueError(f"Each platform must be one of: {', '.join(allowed_platforms)}")
         return [p.lower() for p in v]
     
-    @validator('end_date')
+    @field_validator('end_date')
+    @classmethod
     def validate_date_range(cls, v, values):
         if 'start_date' in values:
             start = datetime.strptime(values['start_date'], '%Y-%m-%d')
@@ -155,7 +256,8 @@ class SocialCampaignRequest(BaseModel):
     duration_days: int = Field(default=30, ge=1, le=365)
     content_pillars: List[str] = Field(..., min_items=2, max_items=8)
     
-    @validator('platforms')
+    @field_validator('platforms')
+    @classmethod
     def validate_platforms(cls, v):
         allowed_platforms = [
             'facebook', 'instagram', 'twitter', 'linkedin', 'tiktok', 'youtube'
@@ -170,7 +272,7 @@ class TrendAnalysisRequest(BaseModel):
     """Request for social trend analysis"""
     industry: str = Field(..., min_length=1, max_length=100)
     platforms: List[str] = Field(..., min_items=1, max_items=10)
-    time_period: str = Field(default="7d", regex="^(1d|3d|7d|14d|30d)$")
+    time_period: str = Field(default="7d", pattern="^(1d|3d|7d|14d|30d)$")
     content_types: Optional[List[str]] = Field(None, max_items=10)
     location: Optional[str] = Field(None, max_length=100)
 

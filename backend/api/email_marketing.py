@@ -113,7 +113,7 @@ class ABTestCreate(BaseModel):
     """Create A/B test."""
 
     campaign_id: str
-    test_type: str = Field(..., regex="^(subject_line|content|cta|send_time|from_name|design|personalization)$")
+    test_type: str = Field(..., pattern="^(subject_line|content|cta|send_time|from_name|design|personalization)$")
     variants: list[dict[str, Any]] | None = None
     auto_generate_variants: bool = True
     num_variants: int = Field(2, ge=2, le=5)

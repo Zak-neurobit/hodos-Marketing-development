@@ -5,10 +5,107 @@ Generates comprehensive video scripts with storyboards, visual cues, and metadat
 
 import asyncio
 import json
-import re
-from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
-from decimal import Decimal
+import logging
+import statistics
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, List, Optional, Union, Tuple
+from enum import Enum
+from decimal import Decimal, ROUND_HALF_UP
+
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
+
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 try:
     from langchain.schema import AIMessage, HumanMessage
@@ -33,7 +130,7 @@ except ImportError:
         def invoke(self, messages):
             return AIMessage("Mock response")
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
@@ -85,26 +182,30 @@ class VideoScriptRequest(BaseModel):
     include_hook: bool = Field(default=True)
     include_cta: bool = Field(default=True)
     
-    @validator('video_type')
+    @field_validator('video_type')
+    @classmethod
     def validate_video_type(cls, v):
         allowed_types = ['explainer', 'testimonial', 'product_demo', 'social_ad', 'educational', 'promotional', 'story_telling']
         if v not in allowed_types:
             raise ValueError(f"Video type must be one of: {', '.join(allowed_types)}")
         return v
     
-    @validator('platform')
+    @field_validator('platform')
+    @classmethod
     def validate_platform(cls, v):
         allowed_platforms = ['youtube', 'facebook', 'instagram', 'tiktok', 'linkedin', 'twitter', 'snapchat']
         if v not in allowed_platforms:
             raise ValueError(f"Platform must be one of: {', '.join(allowed_platforms)}")
         return v
     
-    @validator('duration')
+    @field_validator('duration')
+    @classmethod
     def validate_duration(cls, v):
         # Platform-specific duration limits
         return min(v, 3600)  # Max 1 hour
     
-    @validator('keywords')
+    @field_validator('keywords')
+    @classmethod
     def validate_keywords(cls, v):
         if v:
             # Sanitize keywords - remove special characters except hyphens and spaces
@@ -119,7 +220,7 @@ class StoryboardRequest(BaseModel):
     platform: str = Field(..., min_length=1, max_length=50)
     video_type: str = Field(..., min_length=1, max_length=100)
     scene_count: int = Field(default=5, ge=3, le=20)
-    aspect_ratio: str = Field(default="16:9", regex="^(16:9|9:16|1:1|4:5)$")
+    aspect_ratio: str = Field(default="16:9", pattern="^(16:9|9:16|1:1|4:5)$")
 
 
 class DurationOptimizationRequest(BaseModel):
@@ -127,14 +228,14 @@ class DurationOptimizationRequest(BaseModel):
     original_script: str = Field(..., min_length=1, max_length=10000)
     target_duration: int = Field(..., ge=15, le=3600)
     platform: str = Field(..., min_length=1, max_length=50)
-    optimization_focus: str = Field(default="pacing", regex="^(pacing|content|structure|all)$")
+    optimization_focus: str = Field(default="pacing", pattern="^(pacing|content|structure|all)$")
 
 
 class VisualCuesRequest(BaseModel):
     """Request for adding visual cues and B-roll suggestions"""
     script: str = Field(..., min_length=1, max_length=10000)
     video_type: str = Field(..., min_length=1, max_length=100)
-    budget_level: str = Field(default="medium", regex="^(low|medium|high)$")
+    budget_level: str = Field(default="medium", pattern="^(low|medium|high)$")
     style_preference: str = Field(default="modern", max_length=50)
 
 

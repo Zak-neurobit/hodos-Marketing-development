@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from ..models.ghl_integration import CampaignStatus, MessageStatus
 
@@ -121,7 +121,8 @@ class GHLCampaignCreate(BaseModel):
     schedule_time: datetime | None = None
     timezone: str = Field(default="UTC", max_length=50)
 
-    @validator("schedule_time")
+    @field_validator("schedule_time")
+    @classmethod
     def validate_schedule_time(cls, v):
         if v and v <= datetime.now(UTC):
             raise ValueError("Schedule time must be in the future")
@@ -173,7 +174,8 @@ class GHLMessageSend(BaseModel):
     contact_id: str | None = None
     media_urls: list[str] = Field(default_factory=list)
 
-    @validator("media_urls")
+    @field_validator("media_urls")
+    @classmethod
     def validate_media_urls(cls, v):
         if len(v) > 10:
             raise ValueError("Maximum 10 media URLs allowed")

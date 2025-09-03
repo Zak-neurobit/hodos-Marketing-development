@@ -32,9 +32,10 @@ from sqlalchemy.orm import selectinload
 from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
 from core.config import settings
 from core.ai_service import AIService
-from core.database import get_session
+from core.database import get_db
 from models.campaign import Campaign, Platform, CampaignStatus
-from models.user import User, Workspace
+from models.user import User
+from models.workspace import Workspace
 
 
 class ROIStrategy(Enum):
@@ -56,7 +57,7 @@ class ROIOpportunityType(Enum):
     PLATFORM_EXPANSION = "platform_expansion"
 
 
-class ROIMaximizerAgent(BaseAgent, MarketingAgent):
+class ROIMaximizerAgent(MarketingAgent):
     """Advanced ROI maximization agent with AI-powered optimization"""
 
     def __init__(self, session: AsyncSession):

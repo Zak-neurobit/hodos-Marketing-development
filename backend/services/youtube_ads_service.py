@@ -11,7 +11,6 @@ from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
-# from models.ad_creative import AdCreative  # Model doesn't exist yet
 from models.campaign import Campaign, CampaignStatus
 from services.ai_generator import AIContentGenerator as AIContentService
 

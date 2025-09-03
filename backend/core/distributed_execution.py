@@ -24,74 +24,16 @@ from enum import Enum
 from typing import Any, Dict, List, Optional, Set, Union, Callable
 from uuid import uuid4
 import hashlib
-try:
-    import redis.asyncio as redis
-except ImportError:
-    redis = None
-try:
-    from pydantic import BaseModel, Field, validator
-    HAS_PYDANTIC = True
-except ImportError:
-    HAS_PYDANTIC = False
-    # Simple fallback BaseModel
-    class BaseModel:
-        def __init__(self, **kwargs):
-            for key, value in kwargs.items():
-                setattr(self, key, value)
-    
-    def Field(**kwargs):
-        return kwargs.get('default')
-    
-    def validator(field):
-        def decorator(func):
-            return func
-        return decorator
+import redis.asyncio as redis
+from pydantic import BaseModel, Field, field_validator
 
-# Optional imports
-try:
-    from core.config import settings
-except ImportError:
-    # Create minimal settings for testing
-    class MockSettings:
-        REDIS_URL = "redis://localhost:6379"
-        AWS_ACCESS_KEY_ID = None
-        AWS_SECRET_ACCESS_KEY = None
-        VERSION = "1.0.0"
-    settings = MockSettings()
+from core.config import settings
 
-try:
-    from core.monitoring import monitor_operation
-except ImportError:
-    # Mock monitor_operation for testing
-    from contextlib import contextmanager
-    @contextmanager
-    def monitor_operation(operation, **kwargs):
-        yield
+from core.monitoring import monitor_operation
 
-try:
-    from prometheus_client import Counter, Gauge, Histogram
-except ImportError:
-    # Mock Prometheus metrics for testing
-    class MockMetric:
-        def __init__(self, *args, **kwargs):
-            pass
-        def labels(self, **kwargs):
-            return self
-        def inc(self):
-            pass
-        def dec(self):
-            pass
-        def set(self, value):
-            pass
-        def observe(self, value):
-            pass
-    Counter = Gauge = Histogram = MockMetric
+from prometheus_client import Counter, Gauge, Histogram
 
-try:
-    from loguru import logger
-except ImportError:
-    import logging
-    logger = logging.getLogger(__name__)
+from loguru import logger
 
 # Constants
 DEFAULT_HEALTH_CHECK_INTERVAL = 30  # seconds
@@ -214,105 +156,54 @@ class NodeInfo:
         return self.last_heartbeat > heartbeat_threshold
 
 
-if HAS_PYDANTIC:
-    class TaskModel(BaseModel):
-        """Distributed task model"""
-        task_id: str = Field(default_factory=lambda: str(uuid4()))
-        agent_type: str
-        payload: Dict[str, Any]
-        priority: TaskPriority = TaskPriority.MEDIUM
-        region_preference: Optional[RegionCode] = None
-        data_locality_requirements: List[str] = Field(default_factory=list)
-        max_retries: int = 3
-        timeout_seconds: int = 300
-        created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-        scheduled_at: Optional[datetime] = None
-        started_at: Optional[datetime] = None
-        completed_at: Optional[datetime] = None
-        status: str = "pending"
-        result: Optional[Dict[str, Any]] = None
-        error: Optional[str] = None
-        assigned_node: Optional[str] = None
-        retry_count: int = 0
+class TaskModel(BaseModel):
+    """Distributed task model"""
+    task_id: str = Field(default_factory=lambda: str(uuid4()))
+    agent_type: str
+    payload: Dict[str, Any]
+    priority: TaskPriority = TaskPriority.MEDIUM
+    region_preference: Optional[RegionCode] = None
+    data_locality_requirements: List[str] = Field(default_factory=list)
+    max_retries: int = 3
+    timeout_seconds: int = 300
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    scheduled_at: Optional[datetime] = None
+    started_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    status: str = "pending"
+    result: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+    assigned_node: Optional[str] = None
+    retry_count: int = 0
 
-        @validator('timeout_seconds')
-        def validate_timeout(cls, v):
-            if not 1 <= v <= 3600:  # 1 second to 1 hour
-                raise ValueError('Timeout must be between 1 and 3600 seconds')
-            return v
+    @field_validator('timeout_seconds')
+    def validate_timeout(cls, v):
+        if not 1 <= v <= 3600:  # 1 second to 1 hour
+            raise ValueError('Timeout must be between 1 and 3600 seconds')
+        return v
 
-        def get_execution_region(self, region_metrics: Dict[RegionCode, RegionMetrics]) -> RegionCode:
-            """Determine optimal execution region based on requirements and metrics"""
-            if self.region_preference:
-                return self.region_preference
-            
-            # Select region with lowest latency and available capacity
-            best_region = RegionCode.US_EAST
-            best_score = float('inf')
-            
-            for region, metrics in region_metrics.items():
-                # Calculate composite score: latency + load + error_rate
-                score = (
-                    metrics.network_latency * 0.4 +
-                    (metrics.queue_depth / max(metrics.active_agents, 1)) * 0.3 +
-                    metrics.error_rate * 0.3
-                )
-                
-                if score < best_score:
-                    best_score = score
-                    best_region = region
-            
-            return best_region
-
-else:
-    @dataclass
-    class TaskModel:
-        """Distributed task model - dataclass fallback"""
-        agent_type: str
-        payload: Dict[str, Any] = field(default_factory=dict)
-        task_id: str = field(default_factory=lambda: str(uuid4()))
-        priority: TaskPriority = TaskPriority.MEDIUM
-        region_preference: Optional[RegionCode] = None
-        data_locality_requirements: List[str] = field(default_factory=list)
-        max_retries: int = 3
-        timeout_seconds: int = 300
-        created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-        scheduled_at: Optional[datetime] = None
-        started_at: Optional[datetime] = None
-        completed_at: Optional[datetime] = None
-        status: str = "pending"
-        result: Optional[Dict[str, Any]] = None
-        error: Optional[str] = None
-        assigned_node: Optional[str] = None
-        retry_count: int = 0
+    def get_execution_region(self, region_metrics: Dict[RegionCode, RegionMetrics]) -> RegionCode:
+        """Determine optimal execution region based on requirements and metrics"""
+        if self.region_preference:
+            return self.region_preference
         
-        def __post_init__(self):
-            """Validate timeout after initialization"""
-            if not 1 <= self.timeout_seconds <= 3600:
-                raise ValueError('Timeout must be between 1 and 3600 seconds')
-
-        def get_execution_region(self, region_metrics: Dict[RegionCode, RegionMetrics]) -> RegionCode:
-            """Determine optimal execution region based on requirements and metrics"""
-            if self.region_preference:
-                return self.region_preference
+        # Select region with lowest latency and available capacity
+        best_region = RegionCode.US_EAST
+        best_score = float('inf')
+        
+        for region, metrics in region_metrics.items():
+            # Calculate composite score: latency + load + error_rate
+            score = (
+                metrics.network_latency * 0.4 +
+                (metrics.queue_depth / max(metrics.active_agents, 1)) * 0.3 +
+                metrics.error_rate * 0.3
+            )
             
-            # Select region with lowest latency and available capacity
-            best_region = RegionCode.US_EAST
-            best_score = float('inf')
-            
-            for region, metrics in region_metrics.items():
-                # Calculate composite score: latency + load + error_rate
-                score = (
-                    metrics.network_latency * 0.4 +
-                    (metrics.queue_depth / max(metrics.active_agents, 1)) * 0.3 +
-                    metrics.error_rate * 0.3
-                )
-                
-                if score < best_score:
-                    best_score = score
-                    best_region = region
-            
-            return best_region
+            if score < best_score:
+                best_score = score
+                best_region = region
+        
+        return best_region
 
 
 class CircuitBreaker:
@@ -419,6 +310,11 @@ class AWSProvider(CloudProvider):
     """AWS cloud provider implementation"""
     
     def __init__(self, access_key: str, secret_key: str):
+        if not access_key or not secret_key or access_key == "dummy" or secret_key == "dummy":
+            raise ValueError(
+                "AWS Provider requires valid AWS credentials. "
+                "Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables."
+            )
         self.access_key = access_key
         self.secret_key = secret_key
         self.session = None
@@ -436,49 +332,174 @@ class AWSProvider(CloudProvider):
 
     async def deploy_node(self, region: RegionCode, instance_type: str) -> NodeInfo:
         """Deploy EC2 instance"""
-        # This would integrate with AWS EC2 API
+        try:
+            import boto3
+        except ImportError:
+            raise ImportError("boto3 is required for AWS provider. Install with: pip install boto3")
+        
         logger.info(f"Deploying AWS node in {region} with type {instance_type}")
         
-        # Simulated deployment - replace with actual AWS SDK calls
-        node_id = f"aws-{region.value}-{str(uuid4())[:8]}"
-        
-        return NodeInfo(
-            node_id=node_id,
-            region=region,
-            zone=f"{region.value}a",
-            instance_type=instance_type,
-            ip_address="10.0.1.100",  # Would be actual instance IP
-            port=8000,
-            status=NodeStatus.HEALTHY,
-            capacity=10,
-            current_load=0,
-            last_heartbeat=datetime.now(timezone.utc),
-            metadata={"provider": "aws", "instance_type": instance_type}
+        # Initialize EC2 client
+        ec2 = boto3.client(
+            'ec2',
+            region_name=region.value,
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key
         )
+        
+        # Launch EC2 instance
+        try:
+            response = ec2.run_instances(
+                ImageId='ami-0abcdef1234567890',  # Ubuntu 22.04 LTS - should be parameterized
+                MinCount=1,
+                MaxCount=1,
+                InstanceType=instance_type,
+                KeyName='hodos-marketing-key',  # Should be configurable
+                SecurityGroups=['hodos-marketing-sg'],  # Should be configurable
+                TagSpecifications=[
+                    {
+                        'ResourceType': 'instance',
+                        'Tags': [
+                            {'Key': 'Name', 'Value': f'hodos-marketing-{str(uuid4())[:8]}'},
+                            {'Key': 'Project', 'Value': 'HODOS-Marketing'},
+                            {'Key': 'Environment', 'Value': 'production'}
+                        ]
+                    }
+                ]
+            )
+            
+            instance = response['Instances'][0]
+            instance_id = instance['InstanceId']
+            
+            # Wait for instance to be running
+            waiter = ec2.get_waiter('instance_running')
+            waiter.wait(InstanceIds=[instance_id])
+            
+            # Get updated instance info
+            instances = ec2.describe_instances(InstanceIds=[instance_id])['Reservations'][0]['Instances']
+            instance_info = instances[0]
+            
+            return NodeInfo(
+                node_id=instance_id,
+                region=region,
+                zone=instance_info['Placement']['AvailabilityZone'],
+                instance_type=instance_type,
+                ip_address=instance_info.get('PrivateIpAddress', ''),
+                port=8000,
+                status=NodeStatus.HEALTHY,
+                capacity=10,  # Should be based on instance type
+                current_load=0,
+                last_heartbeat=datetime.now(timezone.utc),
+                metadata={
+                    "provider": "aws",
+                    "instance_type": instance_type,
+                    "public_ip": instance_info.get('PublicIpAddress', ''),
+                    "vpc_id": instance_info.get('VpcId', '')
+                }
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to deploy AWS instance: {e}")
+            raise RuntimeError(f"AWS EC2 deployment failed: {e}")
 
     async def terminate_node(self, node_id: str) -> bool:
         """Terminate EC2 instance"""
+        try:
+            import boto3
+        except ImportError:
+            raise ImportError("boto3 is required for AWS provider. Install with: pip install boto3")
+        
         logger.info(f"Terminating AWS node {node_id}")
-        # Would call AWS EC2 terminate_instances
-        return True
+        
+        # Initialize EC2 client (need to determine region from instance)
+        ec2 = boto3.client(
+            'ec2',
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key
+        )
+        
+        try:
+            # Terminate the instance
+            response = ec2.terminate_instances(InstanceIds=[node_id])
+            logger.info(f"Successfully terminated AWS instance {node_id}")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to terminate AWS instance {node_id}: {e}")
+            return False
 
     async def get_region_metrics(self, region: RegionCode) -> RegionMetrics:
         """Get CloudWatch metrics for region"""
-        # Would integrate with CloudWatch API
-        return RegionMetrics(
-            cpu_usage=45.0,
-            memory_usage=60.0,
-            network_latency=50.0,  # ms
-            active_agents=5,
-            queue_depth=10,
-            error_rate=0.01
+        try:
+            import boto3
+        except ImportError:
+            raise ImportError("boto3 is required for AWS provider. Install with: pip install boto3")
+        
+        # Initialize CloudWatch client
+        cloudwatch = boto3.client(
+            'cloudwatch',
+            region_name=region.value,
+            aws_access_key_id=self.access_key,
+            aws_secret_access_key=self.secret_key
         )
+        
+        try:
+            from datetime import timedelta
+            import time
+            
+            # Define time range for metrics (last 5 minutes)
+            end_time = datetime.now(timezone.utc)
+            start_time = end_time - timedelta(minutes=5)
+            
+            # Get CPU utilization
+            cpu_response = cloudwatch.get_metric_statistics(
+                Namespace='AWS/EC2',
+                MetricName='CPUUtilization',
+                Dimensions=[
+                    {'Name': 'InstanceId', 'Value': '*'}  # All instances
+                ],
+                StartTime=start_time,
+                EndTime=end_time,
+                Period=300,
+                Statistics=['Average']
+            )
+            
+            cpu_usage = 0.0
+            if cpu_response['Datapoints']:
+                cpu_usage = sum(dp['Average'] for dp in cpu_response['Datapoints']) / len(cpu_response['Datapoints'])
+            
+            # Get memory and other metrics would require CloudWatch agent
+            # For now, return basic metrics with CPU data
+            return RegionMetrics(
+                cpu_usage=cpu_usage,
+                memory_usage=0.0,  # Would require CloudWatch agent
+                network_latency=50.0,  # Would require custom metrics
+                active_agents=0,  # Would require application metrics
+                queue_depth=0,  # Would require application metrics
+                error_rate=0.0  # Would require application metrics
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to get CloudWatch metrics for {region}: {e}")
+            # Return default metrics on error
+            return RegionMetrics(
+                cpu_usage=0.0,
+                memory_usage=0.0,
+                network_latency=100.0,
+                active_agents=0,
+                queue_depth=0,
+                error_rate=0.1  # Indicate error condition
+            )
 
 
 class GCPProvider(CloudProvider):
     """Google Cloud Platform provider implementation"""
     
     def __init__(self, project_id: str, credentials_path: str):
+        if not project_id or not credentials_path:
+            raise ValueError(
+                "GCP Provider requires project_id and credentials_path. "
+                "Set GCP_PROJECT_ID and GCP_CREDENTIALS_PATH environment variables."
+            )
         self.project_id = project_id
         self.credentials_path = credentials_path
 
@@ -534,6 +555,11 @@ class AzureProvider(CloudProvider):
     """Microsoft Azure provider implementation"""
     
     def __init__(self, subscription_id: str, tenant_id: str, client_id: str, client_secret: str):
+        if not all([subscription_id, tenant_id, client_id, client_secret]):
+            raise ValueError(
+                "Azure Provider requires subscription_id, tenant_id, client_id, and client_secret. "
+                "Set AZURE_SUBSCRIPTION_ID, AZURE_TENANT_ID, AZURE_CLIENT_ID, and AZURE_CLIENT_SECRET environment variables."
+            )
         self.subscription_id = subscription_id
         self.tenant_id = tenant_id
         self.client_id = client_id
@@ -751,21 +777,36 @@ class LoadBalancer:
     async def _check_node_health(self, node: NodeInfo):
         """Check health of a specific node"""
         try:
-            # In production, this would use httpx or aiohttp
-            # For testing, simulate health check
-            import random
+            import httpx
+        except ImportError:
+            raise ImportError("httpx is required for health checks. Install with: pip install httpx")
+        
+        try:
+            # Perform actual HTTP health check
+            health_url = f"http://{node.ip_address}:{node.port}/health"
             
-            # Simulate 95% success rate
-            if random.random() < 0.95:
-                # Update node info
-                node.last_heartbeat = datetime.now(timezone.utc)
-                node.current_load = max(0, node.current_load + random.randint(-1, 1))
-                node.status = NodeStatus.HEALTHY
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                response = await client.get(health_url)
                 
-                logger.debug(f"Node {node.node_id} health check passed")
-            else:
-                await self._mark_node_unhealthy(node)
+                if response.status_code == 200:
+                    health_data = response.json()
+                    
+                    # Update node info from health response
+                    node.last_heartbeat = datetime.now(timezone.utc)
+                    node.current_load = health_data.get('current_load', node.current_load)
+                    node.status = NodeStatus.HEALTHY
+                    
+                    logger.debug(f"Node {node.node_id} health check passed")
+                else:
+                    logger.warning(f"Node {node.node_id} returned unhealthy status: {response.status_code}")
+                    await self._mark_node_unhealthy(node)
                 
+        except httpx.TimeoutException:
+            logger.warning(f"Health check timeout for node {node.node_id}")
+            await self._mark_node_unhealthy(node)
+        except httpx.RequestError as e:
+            logger.error(f"Health check request failed for {node.node_id}: {e}")
+            await self._mark_node_unhealthy(node)
         except Exception as e:
             logger.error(f"Health check failed for {node.node_id}: {e}")
             await self._mark_node_unhealthy(node)
@@ -1471,15 +1512,18 @@ async def get_distributed_system() -> DistributedExecutionSystem:
     
     if _distributed_system is None:
         # Determine cloud provider from environment
-        if settings.AWS_ACCESS_KEY_ID:
+        if settings.AWS_ACCESS_KEY_ID and settings.AWS_SECRET_ACCESS_KEY:
             provider = create_cloud_provider(
                 "aws",
                 access_key=settings.AWS_ACCESS_KEY_ID,
                 secret_key=settings.AWS_SECRET_ACCESS_KEY
             )
         else:
-            # Default to AWS with dummy credentials for development
-            provider = AWSProvider("dummy", "dummy")
+            raise ValueError(
+                "No valid cloud provider credentials found. "
+                "Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY environment variables, "
+                "or configure GCP/Azure credentials."
+            )
         
         _distributed_system = DistributedExecutionSystem(
             cloud_provider=provider,

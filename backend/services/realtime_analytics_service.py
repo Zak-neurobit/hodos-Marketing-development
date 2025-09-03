@@ -16,7 +16,6 @@ from loguru import logger
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-# from core.redis_client import redis_client  # TODO: Module doesn't exist
 from core.cache import cache_service as redis_client
 from core.websocket import manager as ws_manager
 from models import Campaign

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.database import get_db
 from core.permissions import Permission, PermissionChecker
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import Campaign, User
 from services.fraud_detection_service import (
     FraudType,
@@ -54,7 +54,7 @@ async def detect_fraud(
 @rate_limit(tier="standard")
 async def get_fraud_statistics(
     campaign_id: str | None = None,
-    time_range: str = Query("24h", regex="^(1h|24h|7d|30d)$"),
+    time_range: str = Query("24h", pattern="^(1h|24h|7d|30d)$"),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.ANALYTICS_VIEW])),
     db: AsyncSession = Depends(get_db),
@@ -80,7 +80,7 @@ async def get_fraud_statistics(
 @router.get("/blocked-sources")
 @rate_limit(tier="standard")
 async def get_blocked_sources(
-    source_type: str | None = Query(None, regex="^(ip|domain|device|user_agent)$"),
+    source_type: str | None = Query(None, pattern="^(ip|domain|device|user_agent)$"),
     limit: int = Query(100, ge=1, le=1000),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.CAMPAIGN_VIEW])),
@@ -140,7 +140,7 @@ async def get_blocked_sources(
 @router.post("/block-source")
 @rate_limit(tier="standard")
 async def block_traffic_source(
-    source_type: str = Query(..., regex="^(ip|domain|device|user_agent)$"),
+    source_type: str = Query(..., pattern="^(ip|domain|device|user_agent)$"),
     source_value: str = Query(...),
     reason: str = Query(...),
     duration_hours: int | None = Query(None, description="Block duration in hours. None = permanent"),
@@ -203,7 +203,7 @@ async def block_traffic_source(
 @router.delete("/unblock-source")
 @rate_limit(tier="standard")
 async def unblock_traffic_source(
-    source_type: str = Query(..., regex="^(ip|domain|device|user_agent)$"),
+    source_type: str = Query(..., pattern="^(ip|domain|device|user_agent)$"),
     source_value: str = Query(...),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.CAMPAIGN_EDIT])),
@@ -305,7 +305,7 @@ async def create_fraud_rule(
     rule_name: str,
     rule_type: FraudType,
     conditions: dict[str, Any],
-    action: str = Query(..., regex="^(block|flag|alert)$"),
+    action: str = Query(..., pattern="^(block|flag|alert)$"),
     severity: RiskLevel = RiskLevel.MEDIUM,
     enabled: bool = True,
     current_user: User = Depends(get_current_user),
@@ -457,7 +457,7 @@ async def report_false_positive(
 @router.get("/alerts")
 @rate_limit(tier="standard")
 async def get_fraud_alerts(
-    status: str | None = Query(None, regex="^(active|resolved|all)$"),
+    status: str | None = Query(None, pattern="^(active|resolved|all)$"),
     risk_level: RiskLevel | None = None,
     limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
@@ -527,7 +527,7 @@ async def get_fraud_alerts(
 @router.post("/whitelist")
 @rate_limit(tier="standard")
 async def add_to_whitelist(
-    source_type: str = Query(..., regex="^(ip|domain|device|user_agent)$"),
+    source_type: str = Query(..., pattern="^(ip|domain|device|user_agent)$"),
     source_value: str = Query(...),
     reason: str = Query(...),
     current_user: User = Depends(get_current_user),

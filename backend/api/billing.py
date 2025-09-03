@@ -6,6 +6,8 @@ from typing import Any
 from uuid import UUID
 
 import stripe
+from core.rbac import admin_required
+from core.rbac import require_permission, Permission
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from loguru import logger
 from pydantic import BaseModel, Field
@@ -29,8 +31,8 @@ class CreateSubscriptionRequest(BaseModel):
     """Request to create subscription."""
 
     workspace_id: UUID
-    plan_slug: str = Field(..., regex="^(free|starter|professional|enterprise)$")
-    billing_period: str = Field(default="monthly", regex="^(monthly|yearly)$")
+    plan_slug: str = Field(..., pattern="^(free|starter|professional|enterprise)$")
+    billing_period: str = Field(default="monthly", pattern="^(monthly|yearly)$")
     payment_method_id: str
     coupon_code: str | None = None
 
@@ -38,8 +40,8 @@ class CreateSubscriptionRequest(BaseModel):
 class UpdateSubscriptionRequest(BaseModel):
     """Request to update subscription."""
 
-    new_plan_slug: str | None = Field(None, regex="^(free|starter|professional|enterprise)$")
-    billing_period: str | None = Field(None, regex="^(monthly|yearly)$")
+    new_plan_slug: str | None = Field(None, pattern="^(free|starter|professional|enterprise)$")
+    billing_period: str | None = Field(None, pattern="^(monthly|yearly)$")
 
 
 class CancelSubscriptionRequest(BaseModel):
@@ -53,7 +55,7 @@ class RecordUsageRequest(BaseModel):
     """Request to record usage."""
 
     workspace_id: UUID
-    usage_type: str = Field(..., regex="^(ai_content|ai_image|ai_optimization|api_call)$")
+    usage_type: str = Field(..., pattern="^(ai_content|ai_image|ai_optimization|api_call)$")
     quantity: int = Field(default=1, ge=1)
     feature: str | None = None
     metadata: dict[str, Any] | None = None
@@ -101,6 +103,7 @@ async def list_subscription_plans(
     ]
 
 
+@require_permission(Permission.MANAGE_BILLING)
 @router.post("/subscriptions/create")
 async def create_subscription(
     request: CreateSubscriptionRequest,
@@ -200,6 +203,7 @@ async def get_subscription(
     }
 
 
+@require_permission(Permission.MANAGE_BILLING)
 @router.put("/subscriptions/{subscription_id}")
 async def update_subscription(
     subscription_id: UUID,
@@ -245,6 +249,7 @@ async def update_subscription(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@require_permission(Permission.MANAGE_BILLING)
 @router.post("/subscriptions/{subscription_id}/cancel")
 async def cancel_subscription(
     subscription_id: UUID,
@@ -339,7 +344,7 @@ async def record_usage(
 @router.get("/usage/{workspace_id}")
 async def get_usage_summary(
     workspace_id: UUID,
-    month: str | None = Query(None, regex="^\\d{4}-\\d{2}$"),
+    month: str | None = Query(None, pattern="^\\d{4}-\\d{2}$"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:

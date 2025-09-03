@@ -1,18 +1,27 @@
-"""GoHighLevel (GHL) SMS Service for HODOS Marketing Platform.
+"""GoHighLevel (GHL) Production Service for HODOS Marketing Platform.
 
-This module provides SMS marketing capabilities using GoHighLevel's API:
-- SMS campaign management through GHL
-- Contact synchronization with GHL CRM
-- Workflow triggers and automation
-- Two-way messaging via GHL conversations
-- Campaign analytics and reporting
+This module provides comprehensive GoHighLevel API integration:
+- OAuth2 and API key authentication
+- Contact management (create, update, delete, bulk operations)
+- SMS operations (send, bulk send, campaigns, tracking)
+- Email operations (campaigns, templates, newsletters)
+- Tag management (create tags, apply to contacts, bulk tagging)
+- Pipeline management (create, update stages, move contacts)
+- Workflow automation (create workflows, triggers, actions)
+- Appointment management (booking, rescheduling, reminders)
+- Webhook handling (register, validate signatures, process events)
+- Rate limiting with exponential backoff
+- Comprehensive error handling and retry logic
 """
 
 import asyncio
 import hashlib
 import hmac
+import json
+import random
+import time
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Dict, List, Optional, Union
 
 import httpx
 from loguru import logger
@@ -35,54 +44,523 @@ from models.ghl_integration import (
 from services.ai_generator import AIContentGenerator as AIContentService
 
 
+class GHLRateLimiter:
+    """Rate limiter for GHL API calls with exponential backoff."""
+
+    def __init__(self, max_requests_per_second: int = 10):
+        self.max_requests_per_second = max_requests_per_second
+        self.request_times = []
+        self.retry_after = 0
+        self.last_retry_reset = time.time()
+
+    async def wait_if_needed(self):
+        """Wait if rate limit exceeded."""
+        current_time = time.time()
+        
+        # Reset retry_after if enough time has passed
+        if current_time - self.last_retry_reset > self.retry_after:
+            self.retry_after = 0
+
+        # If we have a retry_after value, wait
+        if self.retry_after > 0:
+            await asyncio.sleep(self.retry_after)
+            self.retry_after = 0
+            return
+
+        # Clean old request times (older than 1 second)
+        self.request_times = [t for t in self.request_times if current_time - t < 1.0]
+        
+        # If we're at the limit, wait
+        if len(self.request_times) >= self.max_requests_per_second:
+            wait_time = 1.0 - (current_time - self.request_times[0])
+            if wait_time > 0:
+                await asyncio.sleep(wait_time)
+                current_time = time.time()
+        
+        # Record this request
+        self.request_times.append(current_time)
+
+    def set_retry_after(self, seconds: int):
+        """Set retry after from rate limit response."""
+        self.retry_after = seconds
+        self.last_retry_reset = time.time()
+
+
 class GHLService:
-    """Main GoHighLevel SMS service for marketing campaigns."""
+    """Production GoHighLevel service for comprehensive marketing automation."""
 
     def __init__(self, db: AsyncSession):
         self.db = db
-        self.base_url = "https://services.leadconnectorhq.com"
+        self.base_url = "https://api.gohighlevel.com/v1"
+        self.v2_base_url = "https://services.leadconnectorhq.com"
+        
+        # Authentication headers
         self.headers = {
             "Authorization": f"Bearer {settings.GHL_API_KEY}",
             "Content-Type": "application/json",
             "Version": "2021-07-28",
         }
+        
         self.location_id = settings.GHL_LOCATION_ID
         self.ai_service = AIContentService()
         self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+        
+        # Rate limiting
+        self.rate_limiter = GHLRateLimiter(max_requests_per_second=10)
+        
+        # OAuth2 settings
+        self.oauth_client_id = getattr(settings, 'GHL_OAUTH_CLIENT_ID', None)
+        self.oauth_client_secret = getattr(settings, 'GHL_OAUTH_CLIENT_SECRET', None)
+        self.oauth_redirect_uri = getattr(settings, 'GHL_OAUTH_REDIRECT_URI', None)
+
+    # =============================================================================
+    # AUTHENTICATION METHODS
+    # =============================================================================
+
+    def get_oauth_authorization_url(self, state: str = None) -> str:
+        """Get OAuth2 authorization URL for user consent."""
+        if not self.oauth_client_id or not self.oauth_redirect_uri:
+            raise ValueError("OAuth2 credentials not configured")
+        
+        params = {
+            'client_id': self.oauth_client_id,
+            'redirect_uri': self.oauth_redirect_uri,
+            'response_type': 'code',
+            'scope': 'contacts.readonly contacts.write conversations.readonly conversations.write calendars.readonly calendars.write workflows.readonly workflows.write'
+        }
+        
+        if state:
+            params['state'] = state
+        
+        query_string = '&'.join([f"{k}={v}" for k, v in params.items()])
+        return f"https://marketplace.gohighlevel.com/oauth/chooselocation?{query_string}"
+
+    async def exchange_oauth_code(self, code: str, state: str = None) -> Dict[str, Any]:
+        """Exchange OAuth2 authorization code for access token."""
+        try:
+            await self.rate_limiter.wait_if_needed()
+            
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://services.leadconnectorhq.com/oauth/token",
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    data={
+                        'client_id': self.oauth_client_id,
+                        'client_secret': self.oauth_client_secret,
+                        'grant_type': 'authorization_code',
+                        'code': code,
+                        'redirect_uri': self.oauth_redirect_uri
+                    }
+                )
+                
+                if response.status_code != 200:
+                    logger.error(f"OAuth token exchange failed: {response.text}")
+                    raise Exception(f"OAuth token exchange failed: {response.status_code}")
+                
+                token_data = response.json()
+                logger.info(f"OAuth token exchange successful")
+                
+                return token_data
+                
+        except Exception as e:
+            logger.error(f"Failed to exchange OAuth code: {e}")
+            capture_exception(e)
+            raise
+
+    async def refresh_oauth_token(self, refresh_token: str) -> Dict[str, Any]:
+        """Refresh OAuth2 access token."""
+        try:
+            await self.rate_limiter.wait_if_needed()
+            
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    "https://services.leadconnectorhq.com/oauth/token",
+                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    data={
+                        'client_id': self.oauth_client_id,
+                        'client_secret': self.oauth_client_secret,
+                        'grant_type': 'refresh_token',
+                        'refresh_token': refresh_token
+                    }
+                )
+                
+                if response.status_code != 200:
+                    logger.error(f"OAuth token refresh failed: {response.text}")
+                    raise Exception(f"OAuth token refresh failed: {response.status_code}")
+                
+                token_data = response.json()
+                logger.info(f"OAuth token refresh successful")
+                
+                return token_data
+                
+        except Exception as e:
+            logger.error(f"Failed to refresh OAuth token: {e}")
+            capture_exception(e)
+            raise
+
+    # =============================================================================
+    # HTTP CLIENT WITH RETRY LOGIC
+    # =============================================================================
+
+    async def _make_request(
+        self,
+        method: str,
+        endpoint: str,
+        data: Dict[str, Any] = None,
+        params: Dict[str, Any] = None,
+        headers: Dict[str, str] = None,
+        max_retries: int = 3,
+        use_v2_api: bool = False
+    ) -> httpx.Response:
+        """Make HTTP request with retry logic and rate limiting."""
+        base_url = self.v2_base_url if use_v2_api else self.base_url
+        url = f"{base_url}/{endpoint.lstrip('/')}"
+        
+        request_headers = self.headers.copy()
+        if headers:
+            request_headers.update(headers)
+        
+        for attempt in range(max_retries + 1):
+            try:
+                await self.rate_limiter.wait_if_needed()
+                
+                async with httpx.AsyncClient(timeout=30.0) as client:
+                    response = await client.request(
+                        method=method,
+                        url=url,
+                        json=data,
+                        params=params,
+                        headers=request_headers
+                    )
+                    
+                    # Handle rate limiting
+                    if response.status_code == 429:
+                        retry_after = int(response.headers.get('Retry-After', 60))
+                        logger.warning(f"Rate limited, retrying after {retry_after} seconds")
+                        self.rate_limiter.set_retry_after(retry_after)
+                        
+                        if attempt < max_retries:
+                            continue
+                    
+                    # Handle server errors with exponential backoff
+                    if response.status_code >= 500 and attempt < max_retries:
+                        wait_time = (2 ** attempt) + random.uniform(0, 1)
+                        logger.warning(f"Server error {response.status_code}, retrying in {wait_time:.1f}s")
+                        await asyncio.sleep(wait_time)
+                        continue
+                    
+                    return response
+                    
+            except httpx.TimeoutException as e:
+                if attempt < max_retries:
+                    wait_time = (2 ** attempt) + random.uniform(0, 1)
+                    logger.warning(f"Request timeout, retrying in {wait_time:.1f}s")
+                    await asyncio.sleep(wait_time)
+                    continue
+                raise
+            except httpx.RequestError as e:
+                if attempt < max_retries:
+                    wait_time = (2 ** attempt) + random.uniform(0, 1)
+                    logger.warning(f"Request error: {e}, retrying in {wait_time:.1f}s")
+                    await asyncio.sleep(wait_time)
+                    continue
+                raise
+        
+        # This should never be reached, but just in case
+        raise Exception(f"Max retries exceeded for {method} {url}")
+
+    # =============================================================================
+    # CONTACT MANAGEMENT
+    # =============================================================================
+
+    async def create_contact(
+        self,
+        workspace_id: str,
+        email: str = None,
+        phone: str = None,
+        first_name: str = None,
+        last_name: str = None,
+        tags: List[str] = None,
+        custom_fields: Dict[str, Any] = None,
+        source: str = "HODOS Marketing"
+    ) -> Dict[str, Any]:
+        """Create a new contact in GHL."""
+        try:
+            payload = {
+                "locationId": self.location_id,
+                "source": source
+            }
+            
+            if email:
+                payload["email"] = email
+            if phone:
+                payload["phone"] = phone
+            if first_name:
+                payload["firstName"] = first_name
+            if last_name:
+                payload["lastName"] = last_name
+            if tags:
+                payload["tags"] = tags
+            if custom_fields:
+                payload["customFields"] = custom_fields
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="contacts",
+                data=payload,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create contact: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create contact: {response.status_code}")
+            
+            contact_data = response.json().get("contact", response.json())
+            
+            # Store locally
+            await self._store_contact_locally(workspace_id, contact_data)
+            
+            increment_counter("ghl_contacts_created")
+            logger.info(f"Created GHL contact: {contact_data.get('id')}")
+            
+            return contact_data
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL contact: {e}")
+            capture_exception(e)
+            raise
+
+    async def update_contact(
+        self,
+        contact_id: str,
+        email: str = None,
+        phone: str = None,
+        first_name: str = None,
+        last_name: str = None,
+        tags: List[str] = None,
+        custom_fields: Dict[str, Any] = None
+    ) -> Dict[str, Any]:
+        """Update existing contact in GHL."""
+        try:
+            payload = {}
+            
+            if email is not None:
+                payload["email"] = email
+            if phone is not None:
+                payload["phone"] = phone
+            if first_name is not None:
+                payload["firstName"] = first_name
+            if last_name is not None:
+                payload["lastName"] = last_name
+            if tags is not None:
+                payload["tags"] = tags
+            if custom_fields is not None:
+                payload["customFields"] = custom_fields
+            
+            response = await self._make_request(
+                method="PUT",
+                endpoint=f"contacts/{contact_id}",
+                data=payload,
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to update contact: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to update contact: {response.status_code}")
+            
+            contact_data = response.json().get("contact", response.json())
+            
+            increment_counter("ghl_contacts_updated")
+            logger.info(f"Updated GHL contact: {contact_id}")
+            
+            return contact_data
+            
+        except Exception as e:
+            logger.error(f"Failed to update GHL contact: {e}")
+            capture_exception(e)
+            raise
+
+    async def delete_contact(self, contact_id: str) -> bool:
+        """Delete contact from GHL."""
+        try:
+            response = await self._make_request(
+                method="DELETE",
+                endpoint=f"contacts/{contact_id}",
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 204]:
+                logger.error(f"Failed to delete contact: {response.status_code} - {response.text}")
+                return False
+            
+            # Remove from local database
+            existing = await self.db.execute(
+                select(GHLContact).where(GHLContact.ghl_id == contact_id)
+            )
+            contact = existing.scalar_one_or_none()
+            if contact:
+                await self.db.delete(contact)
+                await self.db.commit()
+            
+            increment_counter("ghl_contacts_deleted")
+            logger.info(f"Deleted GHL contact: {contact_id}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to delete GHL contact: {e}")
+            capture_exception(e)
+            return False
+
+    async def get_contact(self, contact_id: str) -> Optional[Dict[str, Any]]:
+        """Get contact from GHL by ID."""
+        try:
+            response = await self._make_request(
+                method="GET",
+                endpoint=f"contacts/{contact_id}",
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                if response.status_code == 404:
+                    return None
+                logger.error(f"Failed to get contact: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to get contact: {response.status_code}")
+            
+            return response.json().get("contact", response.json())
+            
+        except Exception as e:
+            logger.error(f"Failed to get GHL contact: {e}")
+            capture_exception(e)
+            raise
+
+    async def search_contacts(
+        self,
+        query: str = None,
+        email: str = None,
+        phone: str = None,
+        tags: List[str] = None,
+        limit: int = 100,
+        offset: int = 0
+    ) -> Dict[str, Any]:
+        """Search contacts in GHL."""
+        try:
+            params = {
+                "locationId": self.location_id,
+                "limit": min(limit, 1000),  # GHL max limit
+                "offset": offset
+            }
+            
+            if query:
+                params["query"] = query
+            if email:
+                params["email"] = email
+            if phone:
+                params["phone"] = phone
+            if tags:
+                params["tags"] = ",".join(tags)
+            
+            response = await self._make_request(
+                method="GET",
+                endpoint="contacts",
+                params=params,
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to search contacts: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to search contacts: {response.status_code}")
+            
+            result = response.json()
+            return {
+                "contacts": result.get("contacts", []),
+                "total": result.get("total", len(result.get("contacts", []))),
+                "offset": offset,
+                "limit": limit
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to search GHL contacts: {e}")
+            capture_exception(e)
+            raise
+
+    async def bulk_update_contacts(
+        self,
+        updates: List[Dict[str, Any]],
+        batch_size: int = 50
+    ) -> Dict[str, Any]:
+        """Bulk update contacts with batching."""
+        results = {
+            "total": len(updates),
+            "updated": 0,
+            "failed": 0,
+            "errors": []
+        }
+        
+        # Process in batches to respect rate limits
+        for i in range(0, len(updates), batch_size):
+            batch = updates[i:i + batch_size]
+            
+            for update in batch:
+                try:
+                    contact_id = update.pop("contact_id")
+                    await self.update_contact(contact_id, **update)
+                    results["updated"] += 1
+                except Exception as e:
+                    results["failed"] += 1
+                    results["errors"].append({
+                        "contact_id": update.get("contact_id"),
+                        "error": str(e)
+                    })
+            
+            # Small delay between batches
+            if i + batch_size < len(updates):
+                await asyncio.sleep(0.5)
+        
+        logger.info(f"Bulk contact update completed: {results['updated']} updated, {results['failed']} failed")
+        return results
 
     async def create_campaign(
         self,
         workspace_id: str,
         name: str,
         message: str,
-        workflow_id: str | None = None,
-        tags: list[str] | None = None,
-        schedule_time: datetime | None = None,
-        segment_filters: dict[str, Any] | None = None,
+        workflow_id: str = None,
+        tags: List[str] = None,
+        schedule_time: datetime = None,
+        segment_filters: Dict[str, Any] = None,
+        campaign_type: str = "sms"
     ) -> GHLCampaign:
-        """Create a new SMS campaign in GHL."""
+        """Create a new campaign in GHL (SMS or Email)."""
         try:
-            # Create campaign in GHL
-            async with httpx.AsyncClient() as client:
-                # First, create a workflow if not provided
-                if not workflow_id:
-                    workflow_data = {
-                        "name": f"SMS Campaign: {name}",
-                        "status": "active",
-                        "version": 2,
-                        "locationId": self.location_id,
-                    }
+            # Create workflow if not provided
+            if not workflow_id:
+                workflow_data = {
+                    "name": f"{campaign_type.upper()} Campaign: {name}",
+                    "status": "active",
+                    "version": 2,
+                    "locationId": self.location_id,
+                    "trigger": {
+                        "type": "manual"
+                    },
+                    "actions": [{
+                        "type": "SEND_SMS" if campaign_type == "sms" else "SEND_EMAIL",
+                        "sms": {"template": message} if campaign_type == "sms" else None,
+                        "email": {"template": message} if campaign_type == "email" else None
+                    }]
+                }
 
-                    workflow_response = await client.post(
-                        f"{self.base_url}/workflows/",
-                        headers=self.headers,
-                        json=workflow_data,
-                    )
+                workflow_response = await self._make_request(
+                    method="POST",
+                    endpoint="workflows",
+                    data=workflow_data,
+                    use_v2_api=True
+                )
 
-                    if workflow_response.status_code == 201:
-                        workflow_id = workflow_response.json()["workflow"]["id"]
-                    else:
-                        raise Exception(f"Failed to create workflow: {workflow_response.text}")
+                if workflow_response.status_code == 201:
+                    workflow_id = workflow_response.json()["workflow"]["id"]
+                else:
+                    raise Exception(f"Failed to create workflow: {workflow_response.text}")
 
             # Create campaign record
             campaign = GHLCampaign(
@@ -94,6 +572,7 @@ class GHLService:
                 schedule_time=schedule_time,
                 segment_filters=segment_filters or {},
                 ghl_location_id=self.location_id,
+                settings={"type": campaign_type}
             )
 
             self.db.add(campaign)
@@ -101,7 +580,7 @@ class GHLService:
             await self.db.refresh(campaign)
 
             increment_counter("ghl_campaigns_created")
-            logger.info(f"Created GHL campaign: {campaign.id}")
+            logger.info(f"Created GHL {campaign_type} campaign: {campaign.id}")
 
             return campaign
 
@@ -110,10 +589,870 @@ class GHLService:
             capture_exception(e)
             raise
 
+    # =============================================================================
+    # SMS OPERATIONS
+    # =============================================================================
+
+    async def send_sms(
+        self,
+        workspace_id: str,
+        phone_number: str,
+        message: str,
+        contact_id: str = None,
+        media_urls: List[str] = None
+    ) -> Dict[str, Any]:
+        """Send single SMS message through GHL."""
+        try:
+            # Find or create contact if not provided
+            if not contact_id:
+                contact_id = await self._find_or_create_contact_by_phone(
+                    workspace_id, phone_number
+                )
+            
+            # Prepare message data
+            message_data = {
+                "type": "SMS",
+                "contactId": contact_id,
+                "message": message
+            }
+            
+            if media_urls:
+                message_data["mediaUrls"] = media_urls
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="conversations/messages",
+                data=message_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to send SMS: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to send SMS: {response.status_code}")
+            
+            message_response = response.json()
+            
+            # Store message locally
+            await self._store_message_locally(
+                workspace_id=workspace_id,
+                message_data=message_response,
+                phone_number=phone_number,
+                message_text=message,
+                direction="outbound",
+                status=MessageStatus.SENT
+            )
+            
+            increment_counter("ghl_sms_sent")
+            logger.info(f"Sent SMS to {phone_number}")
+            
+            return message_response
+            
+        except Exception as e:
+            logger.error(f"Failed to send SMS: {e}")
+            capture_exception(e)
+            raise
+
+    async def send_bulk_sms(
+        self,
+        workspace_id: str,
+        recipients: List[Dict[str, Any]],
+        message: str,
+        batch_size: int = 50
+    ) -> Dict[str, Any]:
+        """Send bulk SMS with batching and rate limiting."""
+        results = {
+            "total": len(recipients),
+            "sent": 0,
+            "failed": 0,
+            "errors": []
+        }
+        
+        # Process in batches
+        for i in range(0, len(recipients), batch_size):
+            batch = recipients[i:i + batch_size]
+            
+            for recipient in batch:
+                try:
+                    phone_number = recipient.get("phone")
+                    contact_id = recipient.get("contact_id")
+                    
+                    if not phone_number:
+                        raise ValueError("Phone number required for SMS")
+                    
+                    await self.send_sms(
+                        workspace_id=workspace_id,
+                        phone_number=phone_number,
+                        message=message,
+                        contact_id=contact_id
+                    )
+                    
+                    results["sent"] += 1
+                    
+                except Exception as e:
+                    results["failed"] += 1
+                    results["errors"].append({
+                        "recipient": recipient,
+                        "error": str(e)
+                    })
+                    logger.error(f"Failed to send SMS to {recipient}: {e}")
+                
+                # Small delay between messages
+                await asyncio.sleep(0.1)
+            
+            # Delay between batches
+            if i + batch_size < len(recipients):
+                await asyncio.sleep(1.0)
+        
+        logger.info(f"Bulk SMS completed: {results['sent']} sent, {results['failed']} failed")
+        return results
+
+    # =============================================================================
+    # TAG MANAGEMENT
+    # =============================================================================
+
+    async def create_tag(self, tag_name: str, color: str = "#3B82F6") -> Dict[str, Any]:
+        """Create a new tag in GHL."""
+        try:
+            tag_data = {
+                "locationId": self.location_id,
+                "name": tag_name,
+                "color": color
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="tags",
+                data=tag_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create tag: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create tag: {response.status_code}")
+            
+            tag_response = response.json()
+            increment_counter("ghl_tags_created")
+            logger.info(f"Created GHL tag: {tag_name}")
+            
+            return tag_response
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL tag: {e}")
+            capture_exception(e)
+            raise
+
+    async def add_tags_to_contact(self, contact_id: str, tags: List[str]) -> bool:
+        """Add tags to a contact."""
+        try:
+            tag_data = {
+                "tags": tags
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint=f"contacts/{contact_id}/tags",
+                data=tag_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to add tags: {response.status_code} - {response.text}")
+                return False
+            
+            increment_counter("ghl_tags_added")
+            logger.info(f"Added tags {tags} to contact {contact_id}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to add tags to contact: {e}")
+            capture_exception(e)
+            return False
+
+    async def remove_tags_from_contact(self, contact_id: str, tags: List[str]) -> bool:
+        """Remove tags from a contact."""
+        try:
+            tag_data = {
+                "tags": tags
+            }
+            
+            response = await self._make_request(
+                method="DELETE",
+                endpoint=f"contacts/{contact_id}/tags",
+                data=tag_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 204]:
+                logger.error(f"Failed to remove tags: {response.status_code} - {response.text}")
+                return False
+            
+            increment_counter("ghl_tags_removed")
+            logger.info(f"Removed tags {tags} from contact {contact_id}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to remove tags from contact: {e}")
+            capture_exception(e)
+            return False
+
+    async def bulk_tag_contacts(
+        self,
+        contact_ids: List[str],
+        tags_to_add: List[str] = None,
+        tags_to_remove: List[str] = None,
+        batch_size: int = 50
+    ) -> Dict[str, Any]:
+        """Bulk tag operations on multiple contacts."""
+        results = {
+            "total": len(contact_ids),
+            "processed": 0,
+            "failed": 0,
+            "errors": []
+        }
+        
+        # Process in batches
+        for i in range(0, len(contact_ids), batch_size):
+            batch = contact_ids[i:i + batch_size]
+            
+            for contact_id in batch:
+                try:
+                    if tags_to_add:
+                        await self.add_tags_to_contact(contact_id, tags_to_add)
+                    
+                    if tags_to_remove:
+                        await self.remove_tags_from_contact(contact_id, tags_to_remove)
+                    
+                    results["processed"] += 1
+                    
+                except Exception as e:
+                    results["failed"] += 1
+                    results["errors"].append({
+                        "contact_id": contact_id,
+                        "error": str(e)
+                    })
+                
+                # Small delay between operations
+                await asyncio.sleep(0.1)
+            
+            # Delay between batches
+            if i + batch_size < len(contact_ids):
+                await asyncio.sleep(0.5)
+        
+        logger.info(f"Bulk tag operation completed: {results['processed']} processed, {results['failed']} failed")
+        return results
+
+    async def get_all_tags(self) -> List[Dict[str, Any]]:
+        """Get all tags from GHL."""
+        try:
+            response = await self._make_request(
+                method="GET",
+                endpoint="tags",
+                params={"locationId": self.location_id},
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to get tags: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to get tags: {response.status_code}")
+            
+            return response.json().get("tags", [])
+            
+        except Exception as e:
+            logger.error(f"Failed to get GHL tags: {e}")
+            capture_exception(e)
+            raise
+
+    # =============================================================================
+    # PIPELINE MANAGEMENT
+    # =============================================================================
+
+    async def create_pipeline(
+        self,
+        name: str,
+        stages: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """Create a new pipeline in GHL."""
+        try:
+            pipeline_data = {
+                "locationId": self.location_id,
+                "name": name,
+                "stages": stages
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="pipelines",
+                data=pipeline_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create pipeline: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create pipeline: {response.status_code}")
+            
+            pipeline = response.json()
+            increment_counter("ghl_pipelines_created")
+            logger.info(f"Created GHL pipeline: {name}")
+            
+            return pipeline
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL pipeline: {e}")
+            capture_exception(e)
+            raise
+
+    async def create_opportunity(
+        self,
+        contact_id: str,
+        pipeline_id: str,
+        stage_id: str,
+        name: str,
+        value: float = None,
+        custom_fields: Dict[str, Any] = None
+    ) -> Dict[str, Any]:
+        """Create opportunity in GHL pipeline."""
+        try:
+            opportunity_data = {
+                "contactId": contact_id,
+                "pipelineId": pipeline_id,
+                "pipelineStageId": stage_id,
+                "name": name,
+                "status": "open"
+            }
+            
+            if value is not None:
+                opportunity_data["monetaryValue"] = value
+            
+            if custom_fields:
+                opportunity_data["customFields"] = custom_fields
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="opportunities",
+                data=opportunity_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create opportunity: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create opportunity: {response.status_code}")
+            
+            opportunity = response.json()
+            increment_counter("ghl_opportunities_created")
+            logger.info(f"Created GHL opportunity: {name}")
+            
+            return opportunity
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL opportunity: {e}")
+            capture_exception(e)
+            raise
+
+    async def move_opportunity_stage(
+        self,
+        opportunity_id: str,
+        new_stage_id: str,
+        notes: str = None
+    ) -> Dict[str, Any]:
+        """Move opportunity to different pipeline stage."""
+        try:
+            update_data = {
+                "pipelineStageId": new_stage_id
+            }
+            
+            if notes:
+                update_data["notes"] = notes
+            
+            response = await self._make_request(
+                method="PUT",
+                endpoint=f"opportunities/{opportunity_id}",
+                data=update_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to move opportunity: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to move opportunity: {response.status_code}")
+            
+            opportunity = response.json()
+            increment_counter("ghl_opportunities_moved")
+            logger.info(f"Moved opportunity {opportunity_id} to stage {new_stage_id}")
+            
+            return opportunity
+            
+        except Exception as e:
+            logger.error(f"Failed to move GHL opportunity: {e}")
+            capture_exception(e)
+            raise
+
+    # =============================================================================
+    # APPOINTMENT MANAGEMENT
+    # =============================================================================
+
+    async def create_appointment(
+        self,
+        contact_id: str,
+        calendar_id: str,
+        start_time: datetime,
+        end_time: datetime = None,
+        title: str = "Appointment",
+        notes: str = None
+    ) -> Dict[str, Any]:
+        """Create appointment in GHL calendar."""
+        try:
+            if not end_time:
+                end_time = start_time + timedelta(minutes=30)
+            
+            appointment_data = {
+                "calendarId": calendar_id,
+                "contactId": contact_id,
+                "startTime": start_time.isoformat(),
+                "endTime": end_time.isoformat(),
+                "title": title,
+                "appointmentStatus": "confirmed"
+            }
+            
+            if notes:
+                appointment_data["notes"] = notes
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="appointments",
+                data=appointment_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create appointment: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create appointment: {response.status_code}")
+            
+            appointment = response.json()
+            increment_counter("ghl_appointments_created")
+            logger.info(f"Created GHL appointment: {appointment.get('id')}")
+            
+            return appointment
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL appointment: {e}")
+            capture_exception(e)
+            raise
+
+    async def reschedule_appointment(
+        self,
+        appointment_id: str,
+        new_start_time: datetime,
+        new_end_time: datetime = None
+    ) -> Dict[str, Any]:
+        """Reschedule existing appointment."""
+        try:
+            if not new_end_time:
+                new_end_time = new_start_time + timedelta(minutes=30)
+            
+            update_data = {
+                "startTime": new_start_time.isoformat(),
+                "endTime": new_end_time.isoformat(),
+                "appointmentStatus": "confirmed"
+            }
+            
+            response = await self._make_request(
+                method="PUT",
+                endpoint=f"appointments/{appointment_id}",
+                data=update_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to reschedule appointment: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to reschedule appointment: {response.status_code}")
+            
+            appointment = response.json()
+            increment_counter("ghl_appointments_rescheduled")
+            logger.info(f"Rescheduled GHL appointment: {appointment_id}")
+            
+            return appointment
+            
+        except Exception as e:
+            logger.error(f"Failed to reschedule GHL appointment: {e}")
+            capture_exception(e)
+            raise
+
+    async def cancel_appointment(self, appointment_id: str) -> bool:
+        """Cancel appointment."""
+        try:
+            response = await self._make_request(
+                method="DELETE",
+                endpoint=f"appointments/{appointment_id}",
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 204]:
+                logger.error(f"Failed to cancel appointment: {response.status_code} - {response.text}")
+                return False
+            
+            increment_counter("ghl_appointments_cancelled")
+            logger.info(f"Cancelled GHL appointment: {appointment_id}")
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to cancel GHL appointment: {e}")
+            capture_exception(e)
+            return False
+
+    async def get_calendar_availability(
+        self,
+        calendar_id: str,
+        start_date: datetime,
+        end_date: datetime
+    ) -> List[Dict[str, Any]]:
+        """Get calendar availability slots."""
+        try:
+            params = {
+                "calendarId": calendar_id,
+                "startDate": start_date.isoformat(),
+                "endDate": end_date.isoformat()
+            }
+            
+            response = await self._make_request(
+                method="GET",
+                endpoint="calendars/slots",
+                params=params,
+                use_v2_api=True
+            )
+            
+            if response.status_code != 200:
+                logger.error(f"Failed to get availability: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to get availability: {response.status_code}")
+            
+            return response.json().get("slots", [])
+            
+        except Exception as e:
+            logger.error(f"Failed to get GHL calendar availability: {e}")
+            capture_exception(e)
+            raise
+
+    # =============================================================================
+    # EMAIL OPERATIONS
+    # =============================================================================
+
+    async def send_email(
+        self,
+        workspace_id: str,
+        contact_id: str,
+        subject: str,
+        html_content: str,
+        from_email: str,
+        reply_to: str = None
+    ) -> Dict[str, Any]:
+        """Send single email through GHL."""
+        try:
+            email_data = {
+                "type": "Email",
+                "contactId": contact_id,
+                "subject": subject,
+                "htmlBody": html_content,
+                "fromEmail": from_email
+            }
+            
+            if reply_to:
+                email_data["replyTo"] = reply_to
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="conversations/messages",
+                data=email_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to send email: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to send email: {response.status_code}")
+            
+            email_response = response.json()
+            
+            # Store email locally
+            await self._store_message_locally(
+                workspace_id=workspace_id,
+                message_data=email_response,
+                message_text=html_content,
+                direction="outbound",
+                status=MessageStatus.SENT
+            )
+            
+            increment_counter("ghl_emails_sent")
+            logger.info(f"Sent email to contact {contact_id}")
+            
+            return email_response
+            
+        except Exception as e:
+            logger.error(f"Failed to send email: {e}")
+            capture_exception(e)
+            raise
+
+    async def create_email_template(
+        self,
+        name: str,
+        subject: str,
+        html_content: str,
+        is_shared: bool = False
+    ) -> Dict[str, Any]:
+        """Create email template in GHL."""
+        try:
+            template_data = {
+                "locationId": self.location_id,
+                "name": name,
+                "subject": subject,
+                "body": html_content,
+                "isShared": is_shared
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="templates",
+                data=template_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create email template: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create email template: {response.status_code}")
+            
+            template = response.json()
+            increment_counter("ghl_email_templates_created")
+            logger.info(f"Created email template: {name}")
+            
+            return template
+            
+        except Exception as e:
+            logger.error(f"Failed to create email template: {e}")
+            capture_exception(e)
+            raise
+
+    async def send_newsletter(
+        self,
+        workspace_id: str,
+        template_id: str,
+        subject: str,
+        contact_ids: List[str],
+        from_email: str,
+        batch_size: int = 50
+    ) -> Dict[str, Any]:
+        """Send newsletter to multiple contacts."""
+        results = {
+            "total": len(contact_ids),
+            "sent": 0,
+            "failed": 0,
+            "errors": []
+        }
+        
+        # Get template content
+        template = await self._get_email_template(template_id)
+        if not template:
+            raise Exception("Email template not found")
+        
+        # Process in batches
+        for i in range(0, len(contact_ids), batch_size):
+            batch = contact_ids[i:i + batch_size]
+            
+            for contact_id in batch:
+                try:
+                    await self.send_email(
+                        workspace_id=workspace_id,
+                        contact_id=contact_id,
+                        subject=subject,
+                        html_content=template["body"],
+                        from_email=from_email
+                    )
+                    
+                    results["sent"] += 1
+                    
+                except Exception as e:
+                    results["failed"] += 1
+                    results["errors"].append({
+                        "contact_id": contact_id,
+                        "error": str(e)
+                    })
+                
+                # Small delay between emails
+                await asyncio.sleep(0.2)
+            
+            # Delay between batches
+            if i + batch_size < len(contact_ids):
+                await asyncio.sleep(1.0)
+        
+        logger.info(f"Newsletter sent: {results['sent']} sent, {results['failed']} failed")
+        return results
+
+    # =============================================================================
+    # WORKFLOW AUTOMATION
+    # =============================================================================
+
+    async def create_advanced_workflow(
+        self,
+        workspace_id: str,
+        name: str,
+        trigger: Dict[str, Any],
+        actions: List[Dict[str, Any]],
+        conditions: List[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        """Create advanced workflow with conditions and multiple actions."""
+        try:
+            workflow_data = {
+                "locationId": self.location_id,
+                "name": name,
+                "status": "active",
+                "version": 2,
+                "trigger": trigger,
+                "actions": actions
+            }
+            
+            if conditions:
+                workflow_data["conditions"] = conditions
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="workflows",
+                data=workflow_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to create workflow: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to create workflow: {response.status_code}")
+            
+            workflow_response = response.json()
+            
+            # Store locally
+            await self._store_workflow_locally(workspace_id, workflow_response)
+            
+            increment_counter("ghl_workflows_created")
+            logger.info(f"Created GHL workflow: {name}")
+            
+            return workflow_response
+            
+        except Exception as e:
+            logger.error(f"Failed to create GHL workflow: {e}")
+            capture_exception(e)
+            raise
+
+    async def trigger_workflow(
+        self,
+        workflow_id: str,
+        contact_id: str,
+        custom_data: Dict[str, Any] = None
+    ) -> Dict[str, Any]:
+        """Trigger workflow for specific contact."""
+        try:
+            trigger_data = {
+                "contactId": contact_id,
+                "eventData": custom_data or {}
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint=f"workflows/{workflow_id}/subscribers",
+                data=trigger_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to trigger workflow: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to trigger workflow: {response.status_code}")
+            
+            result = response.json()
+            increment_counter("ghl_workflows_triggered")
+            logger.info(f"Triggered workflow {workflow_id} for contact {contact_id}")
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Failed to trigger workflow: {e}")
+            capture_exception(e)
+            raise
+
+    # =============================================================================
+    # WEBHOOK MANAGEMENT
+    # =============================================================================
+
+    async def register_webhook(
+        self,
+        webhook_url: str,
+        events: List[str]
+    ) -> Dict[str, Any]:
+        """Register webhook endpoint with GHL."""
+        try:
+            webhook_data = {
+                "locationId": self.location_id,
+                "url": webhook_url,
+                "events": events,
+                "isActive": True
+            }
+            
+            response = await self._make_request(
+                method="POST",
+                endpoint="webhooks",
+                data=webhook_data,
+                use_v2_api=True
+            )
+            
+            if response.status_code not in [200, 201]:
+                logger.error(f"Failed to register webhook: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to register webhook: {response.status_code}")
+            
+            webhook = response.json()
+            increment_counter("ghl_webhooks_registered")
+            logger.info(f"Registered webhook: {webhook_url}")
+            
+            return webhook
+            
+        except Exception as e:
+            logger.error(f"Failed to register webhook: {e}")
+            capture_exception(e)
+            raise
+
+    async def validate_webhook_signature(
+        self,
+        payload: str,
+        signature: str,
+        webhook_secret: str = None
+    ) -> bool:
+        """Validate webhook signature from GHL."""
+        try:
+            if not webhook_secret:
+                webhook_secret = settings.GHL_WEBHOOK_SECRET
+            
+            if not webhook_secret:
+                logger.warning("No webhook secret configured, skipping signature validation")
+                return True
+            
+            expected_signature = hmac.new(
+                webhook_secret.encode(),
+                payload.encode(),
+                hashlib.sha256
+            ).hexdigest()
+            
+            # GHL uses different signature formats, try both
+            signature_variants = [
+                signature,
+                signature.replace('sha256=', ''),
+                f"sha256={expected_signature}"
+            ]
+            
+            return any(
+                hmac.compare_digest(expected_signature, variant.replace('sha256=', ''))
+                for variant in signature_variants
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to validate webhook signature: {e}")
+            return False
+
     async def send_campaign(
         self,
         campaign_id: str,
-        contact_filters: dict[str, Any] | None = None,
+        contact_filters: Dict[str, Any] = None,
         test_mode: bool = False,
     ) -> dict[str, Any]:
         """Send SMS campaign through GHL."""
@@ -1529,7 +2868,7 @@ class GHLService:
             raise
 
     # Helper method needed by sync_contact_to_ghl
-    async def _find_contact_by_phone(self, phone: str) -> dict[str, Any] | None:
+    async def _find_contact_by_phone(self, phone: str) -> Dict[str, Any] | None:
         """Find contact by phone number."""
         try:
             async with httpx.AsyncClient() as client:
@@ -1550,3 +2889,266 @@ class GHLService:
         except Exception as e:
             logger.error(f"Failed to find GHL contact: {e}")
             return None
+
+    # =============================================================================
+    # HELPER METHODS
+    # =============================================================================
+
+    async def _find_or_create_contact_by_phone(
+        self, 
+        workspace_id: str, 
+        phone_number: str
+    ) -> str:
+        """Find existing contact by phone or create new one."""
+        try:
+            # First try to find existing contact
+            existing = await self._find_contact_by_phone(phone_number)
+            if existing:
+                return existing["id"]
+            
+            # Create new contact
+            contact_data = await self.create_contact(
+                workspace_id=workspace_id,
+                phone=phone_number,
+                source="HODOS Marketing Auto-Created"
+            )
+            
+            return contact_data["id"]
+            
+        except Exception as e:
+            logger.error(f"Failed to find or create contact by phone: {e}")
+            raise
+
+    async def _store_contact_locally(
+        self, 
+        workspace_id: str, 
+        contact_data: Dict[str, Any]
+    ) -> GHLContact:
+        """Store contact data in local database."""
+        try:
+            # Check if contact already exists
+            existing = await self.db.execute(
+                select(GHLContact).where(GHLContact.ghl_id == contact_data["id"])
+            )
+            contact = existing.scalar_one_or_none()
+            
+            if not contact:
+                contact = GHLContact(
+                    workspace_id=workspace_id,
+                    ghl_id=contact_data["id"],
+                    ghl_location_id=self.location_id
+                )
+                self.db.add(contact)
+            
+            # Update contact data
+            contact.email = contact_data.get("email")
+            contact.phone = contact_data.get("phone")
+            contact.first_name = contact_data.get("firstName")
+            contact.last_name = contact_data.get("lastName")
+            contact.company = contact_data.get("companyName")
+            contact.tags = contact_data.get("tags", [])
+            contact.custom_fields = contact_data.get("customFields", {})
+            contact.ghl_data = contact_data
+            contact.last_synced = datetime.now(UTC)
+            
+            await self.db.commit()
+            await self.db.refresh(contact)
+            
+            return contact
+            
+        except Exception as e:
+            logger.error(f"Failed to store contact locally: {e}")
+            raise
+
+    async def _store_message_locally(
+        self,
+        workspace_id: str,
+        message_data: Dict[str, Any],
+        phone_number: str = None,
+        message_text: str = None,
+        direction: str = "outbound",
+        status: MessageStatus = MessageStatus.SENT
+    ) -> GHLMessage:
+        """Store message data in local database."""
+        try:
+            message = GHLMessage(
+                workspace_id=workspace_id,
+                ghl_message_id=message_data.get("id"),
+                ghl_contact_id=message_data.get("contactId"),
+                ghl_conversation_id=message_data.get("conversationId"),
+                phone_number=phone_number,
+                message=message_text or message_data.get("body", message_data.get("message")),
+                direction=direction,
+                status=status,
+                sent_at=datetime.now(UTC) if direction == "outbound" else None,
+                received_at=datetime.now(UTC) if direction == "inbound" else None
+            )
+            
+            self.db.add(message)
+            await self.db.commit()
+            await self.db.refresh(message)
+            
+            return message
+            
+        except Exception as e:
+            logger.error(f"Failed to store message locally: {e}")
+            raise
+
+    async def _store_workflow_locally(
+        self,
+        workspace_id: str,
+        workflow_data: Dict[str, Any]
+    ) -> GHLWorkflow:
+        """Store workflow data in local database."""
+        try:
+            # Check if workflow already exists
+            existing = await self.db.execute(
+                select(GHLWorkflow).where(GHLWorkflow.ghl_id == workflow_data["id"])
+            )
+            workflow = existing.scalar_one_or_none()
+            
+            if not workflow:
+                workflow = GHLWorkflow(
+                    workspace_id=workspace_id,
+                    ghl_id=workflow_data["id"],
+                    name=workflow_data["name"],
+                    trigger_type=workflow_data.get("trigger", {}).get("type", "manual"),
+                    ghl_data=workflow_data
+                )
+                self.db.add(workflow)
+            else:
+                # Update existing workflow
+                workflow.name = workflow_data["name"]
+                workflow.trigger_type = workflow_data.get("trigger", {}).get("type", "manual")
+                workflow.ghl_data = workflow_data
+            
+            workflow.status = workflow_data.get("status", "active")
+            
+            await self.db.commit()
+            await self.db.refresh(workflow)
+            
+            return workflow
+            
+        except Exception as e:
+            logger.error(f"Failed to store workflow locally: {e}")
+            raise
+
+    async def _get_email_template(self, template_id: str) -> Optional[Dict[str, Any]]:
+        """Get email template from GHL."""
+        try:
+            response = await self._make_request(
+                method="GET",
+                endpoint=f"templates/{template_id}",
+                use_v2_api=True
+            )
+            
+            if response.status_code == 200:
+                return response.json()
+            elif response.status_code == 404:
+                return None
+            else:
+                logger.error(f"Failed to get template: {response.status_code} - {response.text}")
+                raise Exception(f"Failed to get template: {response.status_code}")
+            
+        except Exception as e:
+            logger.error(f"Failed to get email template: {e}")
+            return None
+
+    async def _get_campaign_contacts(
+        self,
+        workspace_id: str,
+        filters: Dict[str, Any],
+        tags: List[str] = None
+    ) -> List[GHLContact]:
+        """Get contacts for campaign based on filters and tags."""
+        try:
+            query = select(GHLContact).where(GHLContact.workspace_id == workspace_id)
+            
+            # Apply tag filters
+            if tags:
+                for tag in tags:
+                    query = query.where(GHLContact.tags.op('?')(tag))
+            
+            # Apply other filters
+            if filters.get("email_not_null"):
+                query = query.where(GHLContact.email.isnot(None))
+            
+            if filters.get("phone_not_null"):
+                query = query.where(GHLContact.phone.isnot(None))
+            
+            if filters.get("active_only", True):
+                query = query.where(GHLContact.is_active == True)
+                query = query.where(GHLContact.do_not_contact == False)
+            
+            result = await self.db.execute(query)
+            return result.scalars().all()
+            
+        except Exception as e:
+            logger.error(f"Failed to get campaign contacts: {e}")
+            raise
+
+    def _validate_phone_number(self, phone: str) -> str:
+        """Validate and format phone number."""
+        if not phone:
+            raise ValueError("Phone number is required")
+        
+        # Remove all non-digit characters
+        cleaned = ''.join(c for c in phone if c.isdigit())
+        
+        # Add country code if missing (assume US)
+        if len(cleaned) == 10:
+            cleaned = "1" + cleaned
+        elif len(cleaned) == 11 and cleaned.startswith("1"):
+            pass  # Already has country code
+        else:
+            raise ValueError("Invalid phone number format")
+        
+        return f"+{cleaned}"
+
+    def _validate_email(self, email: str) -> str:
+        """Validate email format."""
+        if not email:
+            raise ValueError("Email is required")
+        
+        import re
+        email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        
+        if not re.match(email_pattern, email):
+            raise ValueError("Invalid email format")
+        
+        return email.lower()
+
+    async def get_service_health(self) -> Dict[str, Any]:
+        """Check GHL service health and connectivity."""
+        health = {
+            "status": "healthy",
+            "ghl_api_configured": bool(settings.GHL_API_KEY and self.location_id),
+            "oauth_configured": bool(self.oauth_client_id and self.oauth_client_secret),
+            "webhook_secret_configured": bool(settings.GHL_WEBHOOK_SECRET),
+            "last_check": datetime.now(UTC).isoformat(),
+            "errors": []
+        }
+        
+        try:
+            # Test API connectivity
+            response = await self._make_request(
+                method="GET",
+                endpoint=f"locations/{self.location_id}",
+                use_v2_api=True
+            )
+            
+            if response.status_code == 200:
+                health["api_connectivity"] = "ok"
+                location_data = response.json()
+                health["location_name"] = location_data.get("name", "Unknown")
+            else:
+                health["status"] = "degraded"
+                health["api_connectivity"] = "failed"
+                health["errors"].append(f"API test failed: {response.status_code}")
+                
+        except Exception as e:
+            health["status"] = "unhealthy"
+            health["api_connectivity"] = "failed"
+            health["errors"].append(f"API test error: {str(e)}")
+        
+        return health

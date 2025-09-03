@@ -1,4 +1,5 @@
-"""Security and Compliance API Endpoints
+"""Security and Compliance API Endpoints.
+
 SOC 2, GDPR, and security management.
 """
 
@@ -11,8 +12,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
 from api.auth import get_current_user as get_current_active_user
+from core.database import get_db
+from core.rbac import Permission, require_permission
 from models import User
 from models.security import AuditEventType
 from services.security_service import SecurityService
@@ -22,10 +24,14 @@ router = APIRouter()
 
 # Request/Response Models
 
+
 class ConsentRequest(BaseModel):
     """User consent request."""
 
-    consent_type: str = Field(..., description="Type of consent (marketing, analytics, cookies)")
+    consent_type: str = Field(
+        ...,
+        description="Type of consent (marketing, analytics, cookies)",
+    )
     purpose: str = Field(..., description="Purpose of data processing")
     granted: bool = Field(..., description="Whether consent is granted")
     consent_text: str = Field(..., description="Exact text shown to user")
@@ -35,7 +41,10 @@ class DataSubjectRequestCreate(BaseModel):
     """Create data subject request."""
 
     email: EmailStr
-    request_type: str = Field(..., regex="^(access|deletion|portability|rectification)$")
+    request_type: str = Field(
+        ...,
+        pattern="^(access|deletion|portability|rectification)$",
+    )
     request_details: str | None = None
     verification_info: dict[str, Any] | None = None
 
@@ -54,7 +63,7 @@ class SecurityPolicyCreate(BaseModel):
 class ComplianceCheckRequest(BaseModel):
     """Request compliance check."""
 
-    check_type: str = Field(..., regex="^(soc2|gdpr|iso27001|hipaa)$")
+    check_type: str = Field(..., pattern="^(soc2|gdpr|iso27001|hipaa)$")
     check_name: str
     scope: list[str] | None = None
 
@@ -63,7 +72,7 @@ class SecurityIncidentReport(BaseModel):
     """Report security incident."""
 
     incident_type: str
-    severity: str = Field(..., regex="^(critical|high|medium|low)$")
+    severity: str = Field(..., pattern="^(critical|high|medium|low)$")
     title: str
     description: str
     affected_systems: list[str] | None = None
@@ -78,6 +87,7 @@ class EncryptionRequest(BaseModel):
 
 
 # Audit Log Endpoints
+
 
 @router.get("/audit-logs")
 async def get_audit_logs(
@@ -107,22 +117,32 @@ async def get_audit_logs(
     if export:
         # Export as CSV
         output = io.StringIO()
-        writer = csv.DictWriter(output, fieldnames=[
-            "timestamp", "event_type", "user_id", "resource_type",
-            "resource_id", "description", "ip_address",
-        ])
+        writer = csv.DictWriter(
+            output,
+            fieldnames=[
+                "timestamp",
+                "event_type",
+                "user_id",
+                "resource_type",
+                "resource_id",
+                "description",
+                "ip_address",
+            ],
+        )
         writer.writeheader()
 
         for log in logs:
-            writer.writerow({
-                "timestamp": log.created_at.isoformat(),
-                "event_type": log.event_type,
-                "user_id": str(log.user_id) if log.user_id else "",
-                "resource_type": log.resource_type or "",
-                "resource_id": log.resource_id or "",
-                "description": log.event_description,
-                "ip_address": log.ip_address or "",
-            })
+            writer.writerow(
+                {
+                    "timestamp": log.created_at.isoformat(),
+                    "event_type": log.event_type,
+                    "user_id": str(log.user_id) if log.user_id else "",
+                    "resource_type": log.resource_type or "",
+                    "resource_id": log.resource_id or "",
+                    "description": log.event_description,
+                    "ip_address": log.ip_address or "",
+                },
+            )
 
         return Response(
             content=output.getvalue(),
@@ -151,6 +171,7 @@ async def get_audit_logs(
 
 
 # GDPR Endpoints
+
 
 @router.post("/consent")
 async def record_consent(
@@ -243,6 +264,7 @@ async def export_my_data(
     return data
 
 
+@require_permission(Permission.DELETE_USER)
 @router.post("/data-deletion")
 async def request_data_deletion(
     reason: str | None = None,
@@ -267,6 +289,8 @@ async def request_data_deletion(
 
 # SOC 2 Endpoints
 
+
+@require_permission(Permission.MANAGE_SETTINGS)
 @router.post("/policies")
 async def create_security_policy(
     request: SecurityPolicyCreate,
@@ -394,6 +418,8 @@ async def get_compliance_status(
 
 # Security Incident Endpoints
 
+
+@require_permission(Permission.MANAGE_SETTINGS)
 @router.post("/incidents")
 async def report_incident(
     request: SecurityIncidentReport,
@@ -448,6 +474,7 @@ async def list_incidents(
 
 # Encryption Endpoints
 
+
 @router.post("/encrypt")
 async def encrypt_data(
     request: EncryptionRequest,
@@ -475,6 +502,7 @@ async def encrypt_data(
 
 
 # Compliance Reports
+
 
 @router.get("/reports/soc2")
 async def generate_soc2_report(
@@ -553,6 +581,7 @@ async def generate_gdpr_report(
 
 
 # Security Dashboard
+
 
 @router.get("/dashboard")
 async def security_dashboard(

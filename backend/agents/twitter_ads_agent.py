@@ -67,9 +67,9 @@ except ImportError:
     AIService = None
     
 try:
-    from core.database import get_session
+    from core.database import get_db
 except ImportError:
-    get_session = None
+    get_db = None
     
 # Try to import models
 try:
@@ -80,7 +80,8 @@ except ImportError:
     CampaignStatus = None
     
 try:
-    from models.user import User, Workspace
+    from models.user import User
+    from models.workspace import Workspace
 except ImportError:
     User = None
     Workspace = None

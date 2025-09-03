@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User
 from services.chatbot_service import ConversationState, IntentType, chatbot_service
 from services.localization_service import Language
@@ -177,7 +177,7 @@ async def get_conversation_history(
 @rate_limit(tier="standard")
 async def export_conversation(
     session_id: str,
-    format: str = Query("json", regex="^(json|csv|txt)$"),
+    format: str = Query("json", pattern="^(json|csv|txt)$"),
     current_user: User | None = Depends(get_current_user),
 ) -> StreamingResponse:
     """Export conversation in various formats
@@ -541,7 +541,7 @@ async def get_conversation_starters(
 async def escalate_to_human(
     session_id: str,
     reason: str,
-    priority: str = Query("normal", regex="^(low|normal|high|urgent)$"),
+    priority: str = Query("normal", pattern="^(low|normal|high|urgent)$"),
     current_user: User | None = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:

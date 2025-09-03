@@ -1,4 +1,5 @@
-"""Integration API Endpoints
+"""Integration API Endpoints.
+
 Handles third-party service integrations.
 """
 
@@ -6,10 +7,12 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
 from api.auth import get_current_user as get_current_active_user
+from core.database import get_db
+from core.permissions import Permission, check_resource_permission
 from models import User
 from models.integrations import Integration, IntegrationStatus
 from services.integration_service import IntegrationService
@@ -18,6 +21,7 @@ router = APIRouter()
 
 
 # Request/Response Models
+
 
 class ZapierSetupRequest(BaseModel):
     """Request to setup Zapier integration."""
@@ -55,7 +59,7 @@ class CRMSetupRequest(BaseModel):
     """CRM integration setup request."""
 
     workspace_id: str
-    crm_type: str = Field(..., regex="^(salesforce|hubspot|pipedrive)$")
+    crm_type: str = Field(..., pattern="^(salesforce|hubspot|pipedrive)$")
     credentials: dict[str, Any]
     sync_config: dict[str, Any] | None = None
 
@@ -105,6 +109,7 @@ class WebhookEventRequest(BaseModel):
 
 # Zapier Endpoints
 
+
 @router.post("/zapier/setup", response_model=ZapierSetupResponse)
 async def setup_zapier_integration(
     request: ZapierSetupRequest,
@@ -113,7 +118,14 @@ async def setup_zapier_integration(
 ):
     """Setup Zapier integration for workspace."""
     # Verify workspace access
-    # TODO: Add workspace permission check
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        request.workspace_id,
+        Permission.WORKSPACE_MANAGE,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     async with IntegrationService() as service:
         result = await service.setup_zapier_integration(
@@ -159,6 +171,7 @@ async def zapier_auth_page():
 
 # Slack Endpoints
 
+
 @router.post("/slack/setup", response_model=SlackIntegrationResponse)
 async def setup_slack_integration(
     request: SlackOAuthRequest,
@@ -167,7 +180,14 @@ async def setup_slack_integration(
 ):
     """Complete Slack OAuth and setup integration."""
     # Verify workspace access
-    # TODO: Add workspace permission check
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        request.workspace_id,
+        Permission.WORKSPACE_MANAGE,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     async with IntegrationService() as service:
         result = await service.setup_slack_integration(
@@ -224,7 +244,15 @@ async def send_slack_message(
 ):
     """Send message to Slack channel."""
     # Find Slack workspace by HODOS workspace ID
-    # TODO: Implement workspace lookup
+    # Verify workspace access
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        workspace_id,
+        Permission.WORKSPACE_VIEW,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     async with IntegrationService() as service:
         success = await service.send_slack_notification(
@@ -243,6 +271,7 @@ async def send_slack_message(
 
 # CRM Endpoints
 
+
 @router.post("/crm/setup", response_model=CRMSetupResponse)
 async def setup_crm_integration(
     request: CRMSetupRequest,
@@ -251,7 +280,14 @@ async def setup_crm_integration(
 ):
     """Setup CRM integration."""
     # Verify workspace access
-    # TODO: Add workspace permission check
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        request.workspace_id,
+        Permission.WORKSPACE_MANAGE,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     async with IntegrationService() as service:
         result = await service.setup_crm_integration(
@@ -293,17 +329,39 @@ async def get_crm_sync_status(
     db: AsyncSession = Depends(get_db),
 ):
     """Get CRM sync status."""
-    # TODO: Implement status retrieval
+    # Get connection details and verify workspace access
+    result = await db.execute(
+        select(Integration).where(Integration.id == connection_id),
+    )
+    integration = result.scalar_one_or_none()
+
+    if not integration:
+        raise HTTPException(status_code=404, detail="Integration not found")
+
+    # Verify workspace access
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        str(integration.workspace_id),
+        Permission.WORKSPACE_VIEW,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     return {
         "connection_id": connection_id,
-        "last_sync": "2024-01-20T10:30:00Z",
-        "status": "success",
-        "records_synced": 1250,
+        "last_sync": integration.last_sync_at.isoformat()
+        if integration.last_sync_at
+        else None,
+        "status": integration.status,
+        "records_synced": integration.metadata.get("records_synced", 0)
+        if integration.metadata
+        else 0,
     }
 
 
 # Webhook Endpoints
+
 
 @router.post("/webhooks/create", response_model=WebhookResponse)
 async def create_webhook(
@@ -353,6 +411,7 @@ async def trigger_webhook_event(
 
 
 # General Integration Endpoints
+
 
 @router.get("/list/{workspace_id}", response_model=IntegrationListResponse)
 async def list_integrations(
@@ -407,7 +466,15 @@ async def delete_integration(
     if not integration:
         raise HTTPException(status_code=404, detail="Integration not found")
 
-    # TODO: Verify user has permission to delete
+    # Verify user has permission to delete integration
+    if not await check_resource_permission(
+        current_user,
+        "workspace",
+        str(integration.workspace_id),
+        Permission.WORKSPACE_MANAGE,
+        db,
+    ):
+        raise HTTPException(status_code=403, detail="Access denied to workspace")
 
     integration.status = IntegrationStatus.INACTIVE
     integration.is_active = False
@@ -433,7 +500,9 @@ async def toggle_integration(
         raise HTTPException(status_code=404, detail="Integration not found")
 
     integration.is_active = enabled
-    integration.status = IntegrationStatus.ACTIVE if enabled else IntegrationStatus.INACTIVE
+    integration.status = (
+        IntegrationStatus.ACTIVE if enabled else IntegrationStatus.INACTIVE
+    )
     await db.commit()
 
     return {
@@ -444,6 +513,7 @@ async def toggle_integration(
 
 
 # Testing endpoints for demo
+
 
 @router.get("/test/available")
 async def get_available_integrations():

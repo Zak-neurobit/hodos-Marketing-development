@@ -11,12 +11,11 @@ from core.ultimate_orchestrator import (
     CollaborationPattern,
     AgentCapability
 )
-from agents.marketing_crew import MarketingCrew
+from agents.marketing_crew import MarketingCrewAgent
 from agents.autonomous_marketing_system import AutonomousMarketingSystem
 from agents.youtube_ads_agent import YouTubeMarketingOrchestrator
-# from agents.ghl_automation_agent import GHLAutomationOrchestrator
-# from agents.ghl_email_agent import GHLEmailAutomationOrchestrator
-# TODO: Fix circular imports with GHL agents
+from agents.ghl_automation_agent import GHLAutomationAgent
+from agents.ghl_email_agent import GHLEmailAgent
 from agents.audio_strategist_agent import AudioStrategistAgent
 from agents.refund_specialist_agent import RefundSpecialistAgent
 from agents.retargeting_strategist_agent import RetargetingStrategistAgent
@@ -37,16 +36,17 @@ class LangGraphAgentService:
         """Initialize the ultimate agent service."""
         self.orchestrator = UltimateOrchestrator(db=None)
         self.autonomous_system = AutonomousMarketingSystem(db=None)
-        self.marketing_crew = MarketingCrew()
+        # Marketing crew will be initialized with session when needed
+        self.marketing_crew = None
         
         # Platform-specific orchestrators
-        self.youtube_orchestrator = YouTubeMarketingOrchestrator(db=None)
-        self.ghl_automation = GHLAutomationOrchestrator(db=None)
-        self.ghl_email = GHLEmailAutomationOrchestrator(db=None)
+        self.youtube_orchestrator = YouTubeMarketingOrchestrator(session=None)
+        self.ghl_automation = GHLAutomationAgent(session=None)
+        self.ghl_email = GHLEmailAgent(db=None)
         
         # Specialist agents
         self.audio_agent = AudioStrategistAgent()
-        self.refund_agent = RefundSpecialistAgent()
+        self.refund_agent = RefundSpecialistAgent(session=None)
         self.retargeting_agent = RetargetingStrategistAgent()
         self.lsa_agent = LSAMonitoringAgent()
         

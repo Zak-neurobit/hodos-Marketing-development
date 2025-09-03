@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 # Request Schemas
 
@@ -25,21 +25,24 @@ class YouTubeVideoCampaignCreate(BaseModel):
     include_display_network: bool = Field(default=True, description="Include Google Display Network")
     targeting: dict[str, Any] | None = Field(default_factory=dict, description="Initial targeting settings")
 
-    @validator("video_type")
+    @field_validator("video_type")
+    @classmethod
     def validate_video_type(cls, v):
         valid_types = ["skippable_instream", "non_skippable_instream", "video_discovery", "bumper", "outstream", "masthead"]
         if v not in valid_types:
             raise ValueError(f'Invalid video type. Must be one of: {", ".join(valid_types)}')
         return v
 
-    @validator("bidding_strategy")
+    @field_validator("bidding_strategy")
+    @classmethod
     def validate_bidding_strategy(cls, v):
         valid_strategies = ["manual_cpv", "target_cpa", "target_cpm", "maximize_conversions"]
         if v not in valid_strategies:
             raise ValueError(f'Invalid bidding strategy. Must be one of: {", ".join(valid_strategies)}')
         return v
 
-    @validator("end_date")
+    @field_validator("end_date")
+    @classmethod
     def validate_dates(cls, v, values):
         if v and "start_date" in values and v <= values["start_date"]:
             raise ValueError("End date must be after start date")
@@ -114,7 +117,8 @@ class YouTubeOptimizationRequest(BaseModel):
     optimization_goals: list[str] = Field(..., description="Optimization objectives")
     auto_apply: bool = Field(default=False, description="Automatically apply recommendations")
 
-    @validator("optimization_goals")
+    @field_validator("optimization_goals")
+    @classmethod
     def validate_goals(cls, v):
         valid_goals = ["views", "conversions", "brand_awareness", "consideration", "reach"]
         for goal in v:
@@ -134,7 +138,8 @@ class YouTubeRemarketingCreate(BaseModel):
     youtube_video_ids: list[str] | None = Field(None, description="YouTube video IDs for engagement")
     engagement_type: str = Field(default="viewed", description="Type of engagement to track")
 
-    @validator("engagement_type")
+    @field_validator("engagement_type")
+    @classmethod
     def validate_engagement_type(cls, v):
         valid_types = ["viewed", "liked", "subscribed", "shared", "commented"]
         if v not in valid_types:

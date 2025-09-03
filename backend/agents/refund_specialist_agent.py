@@ -34,12 +34,14 @@ from sqlalchemy.orm import selectinload
 from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
 from core.config import settings
 from core.ai_service import AIService
-from core.database import get_session
-from models.billing import (
-    Subscription, Invoice, PaymentMethod, BillingEvent, 
+from core.database import get_db
+from models.billing import BillingEvent
+from models.subscription import (
+    Subscription, Invoice, PaymentMethod, 
     SubscriptionPlan, InvoiceLineItem, UsageRecord
 )
-from models.user import User, Workspace
+from models.user import User
+from models.workspace import Workspace
 
 # Initialize Stripe
 stripe.api_key = settings.STRIPE_SECRET_KEY
@@ -79,7 +81,7 @@ class RefundType(Enum):
     CHARGEBACK = "chargeback"
 
 
-class RefundSpecialistAgent(BaseAgent, MarketingAgent):
+class RefundSpecialistAgent(MarketingAgent):
     """Advanced refund processing agent with AI-powered analysis"""
 
     def __init__(self, session: AsyncSession):

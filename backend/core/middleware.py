@@ -134,7 +134,7 @@ class ErrorHandlingMiddleware(BaseHTTPMiddleware):
                 )
 
 
-class RateLimitMiddleware(BaseHTTPMiddleware):
+class rate_limit_middleware(BaseHTTPMiddleware):
     """Rate limiting middleware."""
 
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
@@ -315,7 +315,7 @@ def setup_middleware(app: ASGIApp):
     app.add_middleware(RequestValidationMiddleware)
 
     # 5. Rate limiting - Prevent abuse
-    app.add_middleware(RateLimitMiddleware)
+    app.add_middleware(rate_limit_middleware)
 
     # 6. Monitoring - Track performance
     app.add_middleware(MonitoringMiddleware)

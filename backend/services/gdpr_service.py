@@ -740,5 +740,15 @@ For questions about this data, please contact our Data Protection Officer.
         }
 
 
-# Global instance
-gdpr_service = GDPRService()
+# Global instance - lazy initialization
+_gdpr_service = None
+
+def get_gdpr_service():
+    """Get or create the global GDPR service instance"""
+    global _gdpr_service
+    if _gdpr_service is None:
+        _gdpr_service = GDPRService()
+    return _gdpr_service
+
+# For backward compatibility
+gdpr_service = get_gdpr_service

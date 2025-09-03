@@ -41,3 +41,6 @@ class User(Base):
     two_factor_auth = relationship("TwoFactorAuth", back_populates="user", uselist=False)
     sso_connections = relationship("SSOConnection", back_populates="user")
     sessions = relationship("Session", back_populates="user")
+    
+    # RBAC relationships
+    roles = relationship("RBACRole", secondary="user_roles", back_populates="users")

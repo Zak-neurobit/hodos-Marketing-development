@@ -5,10 +5,107 @@ Specialized in creating compelling ad copy, headlines, CTAs, and copy optimizati
 
 import asyncio
 import json
-import re
-from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
-from decimal import Decimal
+import logging
+import statistics
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, List, Optional, Union, Tuple
+from enum import Enum
+from decimal import Decimal, ROUND_HALF_UP
+
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
+
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 try:
     from langchain.schema import AIMessage, HumanMessage
@@ -33,7 +130,7 @@ except ImportError:
         def invoke(self, messages):
             return AIMessage("Mock response")
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
@@ -80,25 +177,25 @@ class AdCopyRequest(BaseModel):
     tone: str = Field(default="persuasive", max_length=50)
     key_benefits: List[str] = Field(..., min_items=1, max_items=10)
     unique_selling_proposition: Optional[str] = Field(None, max_length=500)
-    length: str = Field(default="medium", regex="^(short|medium|long)$")
+    length: str = Field(default="medium", pattern="^(short|medium|long)$")
     include_cta: bool = Field(default=True)
     brand_voice: Optional[Dict[str, Any]] = None
     
-    @validator('platform')
+    @field_validator('platform')
     def validate_platform(cls, v):
         allowed_platforms = ['facebook', 'instagram', 'twitter', 'linkedin', 'google_ads', 'tiktok', 'youtube', 'email', 'landing_page']
         if v not in allowed_platforms:
             raise ValueError(f"Platform must be one of: {', '.join(allowed_platforms)}")
         return v
     
-    @validator('tone')
+    @field_validator('tone')
     def validate_tone(cls, v):
         allowed_tones = ['persuasive', 'friendly', 'professional', 'urgent', 'emotional', 'humorous', 'authoritative', 'conversational']
         if v not in allowed_tones:
             raise ValueError(f"Tone must be one of: {', '.join(allowed_tones)}")
         return v
     
-    @validator('key_benefits')
+    @field_validator('key_benefits')
     def sanitize_benefits(cls, v):
         # Sanitize benefits - remove excessive special characters
         sanitized = [re.sub(r'[^\w\s\-\.,!?]', '', benefit.strip()) for benefit in v]
@@ -110,12 +207,12 @@ class HeadlineRequest(BaseModel):
     topic: str = Field(..., min_length=1, max_length=300)
     platform: str = Field(..., min_length=1, max_length=50)
     target_audience: str = Field(..., min_length=1, max_length=500)
-    headline_type: str = Field(default="attention_grabbing", regex="^(attention_grabbing|benefit_focused|question_based|emotional|urgency|curiosity)$")
+    headline_type: str = Field(default="attention_grabbing", pattern="^(attention_grabbing|benefit_focused|question_based|emotional|urgency|curiosity)$")
     max_length: int = Field(default=60, ge=10, le=200)
     include_numbers: bool = Field(default=False)
     power_words: Optional[List[str]] = Field(None, max_items=10)
     
-    @validator('power_words')
+    @field_validator('power_words')
     def sanitize_power_words(cls, v):
         if v:
             sanitized = [re.sub(r'[^\w\s]', '', word.strip()) for word in v]
@@ -127,8 +224,8 @@ class CTARequest(BaseModel):
     """Request for call-to-action generation"""
     objective: str = Field(..., min_length=1, max_length=200)
     platform: str = Field(..., min_length=1, max_length=50)
-    urgency_level: str = Field(default="medium", regex="^(low|medium|high)$")
-    action_type: str = Field(..., regex="^(purchase|signup|download|learn_more|contact|subscribe|book|try)$")
+    urgency_level: str = Field(default="medium", pattern="^(low|medium|high)$")
+    action_type: str = Field(..., pattern="^(purchase|signup|download|learn_more|contact|subscribe|book|try)$")
     offer_details: Optional[str] = Field(None, max_length=300)
     max_length: int = Field(default=25, ge=5, le=100)
 
@@ -142,7 +239,7 @@ class ToneAdaptationRequest(BaseModel):
     preserve_message: bool = Field(default=True)
     adjust_length: bool = Field(default=False)
     
-    @validator('target_tone')
+    @field_validator('target_tone')
     def validate_target_tone(cls, v):
         allowed_tones = ['professional', 'casual', 'friendly', 'authoritative', 'emotional', 'humorous', 'urgent', 'empathetic', 'confident', 'conversational']
         if v not in allowed_tones:
@@ -158,7 +255,7 @@ class CopyPolishRequest(BaseModel):
     target_audience: Optional[str] = Field(None, max_length=500)
     brand_guidelines: Optional[Dict[str, Any]] = None
     
-    @validator('focus_areas')
+    @field_validator('focus_areas')
     def validate_focus_areas(cls, v):
         allowed_areas = ['clarity', 'engagement', 'persuasion', 'readability', 'grammar', 'flow', 'impact', 'brevity', 'emotion']
         for area in v:
@@ -212,6 +309,34 @@ class CopywriterAgent(BaseAgent):
             temperature=0.7,
             **kwargs
         )
+        self._chat_openai_client = None
+    
+    @property
+    def chat_openai_client(self):
+        """Lazy-load ChatOpenAI client with error handling"""
+        if self._chat_openai_client is None:
+            try:
+                if not settings or not hasattr(settings, 'OPENAI_API_KEY') or not settings.OPENAI_API_KEY:
+                    # Return mock client for testing without API key
+                    class MockChatOpenAI:
+                        def __init__(self, temperature=0.7):
+                            self.temperature = temperature
+                        def invoke(self, messages):
+                            return AIMessage("Mock copywriting response for testing")
+                    self._chat_openai_client = MockChatOpenAI()
+                    logger.warning("Using mock ChatOpenAI client - OpenAI API key not configured")
+                else:
+                    self._chat_openai_client = ChatOpenAI(temperature=0.7)
+            except Exception as e:
+                logger.warning(f"ChatOpenAI client initialization failed: {e}")
+                # Fallback to mock client
+                class MockChatOpenAI:
+                    def __init__(self, temperature=0.7):
+                        self.temperature = temperature
+                    def invoke(self, messages):
+                        return AIMessage("Mock copywriting response due to initialization error")
+                self._chat_openai_client = MockChatOpenAI()
+        return self._chat_openai_client
     
     def _write_ad_copy_tool(self, request_json: str) -> str:
         """Tool for writing compelling ad copy"""
@@ -385,8 +510,10 @@ class CopywriterAgent(BaseAgent):
             """
             
             # Call OpenAI for headline generation
+            client = self.chat_openai_client
+            client.temperature = 0.8
             response = await asyncio.to_thread(
-                ChatOpenAI(temperature=0.8).invoke,
+                client.invoke,
                 [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -495,8 +622,10 @@ class CopywriterAgent(BaseAgent):
             """
             
             # Call OpenAI for CTA generation
+            client = self.chat_openai_client
+            client.temperature = 0.7
             response = await asyncio.to_thread(
-                ChatOpenAI(temperature=0.7).invoke,
+                client.invoke,
                 [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -603,8 +732,10 @@ class CopywriterAgent(BaseAgent):
             """
             
             # Call OpenAI for tone adaptation
+            client = self.chat_openai_client
+            client.temperature = 0.6
             response = await asyncio.to_thread(
-                ChatOpenAI(temperature=0.6).invoke,
+                client.invoke,
                 [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}
@@ -705,8 +836,10 @@ class CopywriterAgent(BaseAgent):
             """
             
             # Call OpenAI for copy polishing
+            client = self.chat_openai_client
+            client.temperature = 0.5
             response = await asyncio.to_thread(
-                ChatOpenAI(temperature=0.5).invoke,
+                client.invoke,
                 [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt}

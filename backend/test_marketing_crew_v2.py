@@ -10,7 +10,7 @@ from datetime import datetime, UTC
 # Add backend to path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from core.database import get_session
+from core.database import get_db
 from agents.marketing_crew_v2 import MarketingCrewV2Agent, get_marketing_crew_v2_agent
 
 
@@ -19,7 +19,7 @@ async def test_agent_initialization():
     print("🧪 Testing MarketingCrewV2Agent initialization...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             print(f"✅ Agent initialized: {agent.name}")
             print(f"✅ Tools available: {len(agent.tools)}")
@@ -52,7 +52,7 @@ async def test_orchestrate_adaptive_campaign():
     print("\n🧪 Testing orchestrate_adaptive_campaign...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             
             # Test valid campaign orchestration
@@ -114,7 +114,7 @@ async def test_predict_campaign_success():
     print("\n🧪 Testing predict_campaign_success...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             
             # Test valid campaign prediction
@@ -168,7 +168,7 @@ async def test_optimize_agent_allocation():
     print("\n🧪 Testing optimize_agent_allocation...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             
             # Test valid agent allocation optimization
@@ -222,7 +222,7 @@ async def test_execute_parallel_campaigns():
     print("\n🧪 Testing execute_parallel_campaigns...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             
             # Test valid parallel campaign execution
@@ -290,7 +290,7 @@ async def test_auto_scale_operations():
     print("\n🧪 Testing auto_scale_operations...")
     
     try:
-        async with get_session() as session:
+        async with get_db() as session:
             agent = await get_marketing_crew_v2_agent(session)
             
             # Test valid auto-scaling

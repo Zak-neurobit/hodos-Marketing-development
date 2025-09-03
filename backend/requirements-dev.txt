@@ -1,32 +1,71 @@
 # Development requirements for HODOS Marketing Platform
 
 # Modern Python linting and formatting (replaces Black, isort, flake8)
-ruff==0.12.10
+ruff==0.12.13
 
 # Pre-commit hooks
-pre-commit==4.3.0
+pre-commit==4.4.0
 
 # Type checking (Ruff doesn't replace mypy yet)
-mypy==1.17.1
+mypy==1.18.0
+types-requests==2.33.0.20250102
+types-redis==5.0.1.20250102
+types-python-dateutil==2.9.0.20250102
 
 # Development utilities
-ipython==8.18.1
-rich==14.1.0  # Better terminal output
-watchdog==6.0.0  # File system monitoring
+ipython==8.33.0
+rich==14.2.1  # Better terminal output
+watchdog==6.1.0  # File system monitoring
 
 # Documentation
-sphinx==7.4.7
-sphinx-rtd-theme==3.0.2
-autodoc-pydantic==2.2.0
+sphinx==8.2.2
+sphinx-rtd-theme==3.0.4
+sphinx-autodoc-typehints==2.6.1
+autodoc-pydantic==2.3.0
+myst-parser==4.0.3
 
 # Debugging
-debugpy==1.8.16
-icecream==2.1.7  # Better debugging output
+debugpy==1.9.0
+icecream==2.2.1  # Better debugging output
+ipdb==0.14.0  # Better Python debugger
 
 # Performance profiling
-py-spy==0.4.1
-memory-profiler==0.61.0
+py-spy==0.5.0
+memory-profiler==0.62.0
+line-profiler==5.0.3
+snakeviz==2.3.0
 
 # Code analysis
-vulture==2.14  # Find dead code
-radon==6.0.1  # Code complexity metrics
+vulture==2.15  # Find dead code
+radon==6.1.0  # Code complexity metrics
+bandit==1.8.0  # Security linting
+
+# Testing enhancements
+pytest-benchmark==5.2.0
+pytest-xdist==3.7.0
+pytest-mock==4.0.0
+faker==35.3.0
+
+# Security scanning
+safety==4.1.1
+pip-audit==2.8.0
+
+# Database development
+pgcli==4.3.4  # Better PostgreSQL CLI
+
+# Environment management
+environs==11.2.2
+
+# Jupyter for experimentation
+jupyter==1.2.0
+jupyterlab==4.4.1
+
+# Load testing
+locust==2.34.1
+
+# AI/ML Development
+tensorboard==2.19.0
+mlflow==2.21.1
+
+# Version control helpers
+gitpython==3.1.48

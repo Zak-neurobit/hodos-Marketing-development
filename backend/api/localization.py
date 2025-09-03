@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User
 from services.localization_service import Language, localization_service
 
@@ -254,7 +254,7 @@ async def get_translation_coverage(
 @rate_limit(tier="standard")
 async def export_translations(
     language: str,
-    format: str = Query("json", regex="^(json|po)$"),
+    format: str = Query("json", pattern="^(json|po)$"),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     """Export translations for a language
@@ -291,7 +291,7 @@ async def export_translations(
 async def import_translations(
     language: str,
     content: str,
-    format: str = Query("json", regex="^(json|po)$"),
+    format: str = Query("json", pattern="^(json|po)$"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:

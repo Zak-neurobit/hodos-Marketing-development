@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User
 from services.reporting_service import ChartType, ReportType, reporting_service
 
@@ -208,7 +208,7 @@ async def get_report_history(
 @rate_limit(tier="standard")
 async def download_report(
     report_id: str,
-    format: str = Query("pdf", regex="^(pdf|excel|powerpoint|json)$"),
+    format: str = Query("pdf", pattern="^(pdf|excel|powerpoint|json)$"),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
     """Download a generated report."""
@@ -402,7 +402,7 @@ async def create_custom_visualization(
 @rate_limit(tier="premium")
 async def get_ai_insights(
     workspace_id: str | None = None,
-    timeframe: str = Query("30d", regex="^(7d|30d|90d|1y)$"),
+    timeframe: str = Query("30d", pattern="^(7d|30d|90d|1y)$"),
     focus_area: str | None = None,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

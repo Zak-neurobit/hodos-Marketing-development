@@ -135,6 +135,7 @@ class Touchpoint(Base):
     """Every interaction with a visitor."""
 
     __tablename__ = "touchpoints"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     visitor_id = Column(UUID(as_uuid=True), ForeignKey("visitors.id"), nullable=False)
@@ -192,6 +193,7 @@ class Conversion(Base):
     """Conversion events with full attribution."""
 
     __tablename__ = "conversions"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     workspace_id = Column(UUID(as_uuid=True), ForeignKey("workspaces.id"), nullable=False)
@@ -248,6 +250,7 @@ class ConversionTouchpoint(Base):
     """Many-to-many relationship for multi-touch attribution."""
 
     __tablename__ = "conversion_touchpoints"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     conversion_id = Column(UUID(as_uuid=True), ForeignKey("conversions.id"), nullable=False)
@@ -272,6 +275,7 @@ class CustomerJourney(Base):
     """Complete customer journey visualization."""
 
     __tablename__ = "customer_journeys"
+    __table_args__ = {'extend_existing': True}
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     visitor_id = Column(UUID(as_uuid=True), ForeignKey("visitors.id"), nullable=False)

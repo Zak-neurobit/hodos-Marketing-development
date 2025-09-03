@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, EmailStr, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 # Contact Schemas
 
@@ -26,7 +26,8 @@ class GHLContactBase(BaseModel):
     tags: list[str] = Field(default_factory=list)
     source: str = Field(default="HODOS Marketing", max_length=100)
 
-    @validator("phone")
+    @field_validator("phone")
+    @classmethod
     def validate_phone(cls, v):
         """Basic phone validation."""
         import re
@@ -100,7 +101,8 @@ class GHLSMSSend(BaseModel):
     template_id: str | None = None
     schedule_time: datetime | None = None
 
-    @validator("schedule_time")
+    @field_validator("schedule_time")
+    @classmethod
     def validate_future_time(cls, v):
         if v and v <= datetime.now(UTC):
             raise ValueError("Schedule time must be in the future")
@@ -167,7 +169,8 @@ class GHLAppointmentCreate(BaseModel):
     title: str | None = Field(None, max_length=255)
     notes: str | None = None
 
-    @validator("start_time")
+    @field_validator("start_time")
+    @classmethod
     def validate_future_appointment(cls, v):
         if v <= datetime.now(UTC):
             raise ValueError("Appointment must be in the future")

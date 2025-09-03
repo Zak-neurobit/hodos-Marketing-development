@@ -18,7 +18,7 @@ from loguru import logger
 
 from api.auth import get_current_user
 from api.workspaces import get_current_workspace
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User, Workspace
 from services.blockchain_transparency_service import (
     BlockchainNetwork,
@@ -136,7 +136,7 @@ async def verify_transparency_record(
 @router.post("/export")
 @rate_limit(tier="premium")
 async def export_transparency_data(
-    format: str = Query("pdf", regex="^(pdf|csv|json|blockchain_proof)$"),
+    format: str = Query("pdf", pattern="^(pdf|csv|json|blockchain_proof)$"),
     campaign_id: str | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
@@ -197,7 +197,7 @@ async def download_export(
 @rate_limit(tier="premium")
 async def generate_compliance_certificate(
     campaign_id: str,
-    compliance_type: str = Query("general", regex="^(general|gdpr|ccpa|sox|hipaa)$"),
+    compliance_type: str = Query("general", pattern="^(general|gdpr|ccpa|sox|hipaa)$"),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Generate blockchain-backed compliance certificate.
@@ -254,7 +254,7 @@ async def verify_compliance_certificate(
 async def get_spend_transparency(
     start_date: datetime | None = None,
     end_date: datetime | None = None,
-    group_by: str = Query("day", regex="^(hour|day|week|month)$"),
+    group_by: str = Query("day", pattern="^(hour|day|week|month)$"),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Get transparent spend tracking.
@@ -355,7 +355,7 @@ async def transparency_websocket(
 @router.get("/summary")
 @rate_limit(tier="standard")
 async def get_transparency_summary(
-    period: str = Query("month", regex="^(day|week|month|quarter|year)$"),
+    period: str = Query("month", pattern="^(day|week|month|quarter|year)$"),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Get transparency summary dashboard.

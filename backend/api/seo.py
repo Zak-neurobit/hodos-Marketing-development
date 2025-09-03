@@ -598,7 +598,7 @@ async def generate_seo_report(
 @router.get("/projects/{project_id}/export")
 async def export_seo_data(
     project_id: str,
-    format: str = Query("csv", regex="^(csv|json)$"),
+    format: str = Query("csv", pattern="^(csv|json)$"),
     current_user: User = Depends(get_current_active_user),
     db: AsyncSession = Depends(get_db),
 ):

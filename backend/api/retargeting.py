@@ -26,7 +26,7 @@ class RetargetingCampaignRequest(BaseModel):
     name: str
     strategy: str = Field(
         default="dynamic_creative",
-        regex="^(cart_abandonment|browse_abandonment|post_purchase|win_back|cross_sell|upsell|loyalty|predictive_churn|lookalike|sequential|dynamic_creative|weather_based|location_based|behavioral_trigger|sentiment_based)$",
+        pattern="^(cart_abandonment|browse_abandonment|post_purchase|win_back|cross_sell|upsell|loyalty|predictive_churn|lookalike|sequential|dynamic_creative|weather_based|location_based|behavioral_trigger|sentiment_based)$",
     )
     target_segments: list[str] | None = None
     channels: list[str] = Field(default=["facebook", "google", "email"])
@@ -76,7 +76,7 @@ class DCOCampaignRequest(BaseModel):
     num_variants: int = Field(100, ge=10, le=1000)
     personalization_level: str = Field(
         default="high",
-        regex="^(low|medium|high)$",
+        pattern="^(low|medium|high)$",
     )
     brand_guidelines: dict[str, Any] | None = None
 

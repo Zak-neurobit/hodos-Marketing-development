@@ -47,6 +47,12 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 }
 
 
+// Validate ../../src/app/dashboard/comprehensive/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/dashboard/comprehensive/page.js")
+  handler satisfies AppPageConfig<"/dashboard/comprehensive">
+}
+
 // Validate ../../src/app/dashboard/monitoring/page.tsx
 {
   const handler = {} as typeof import("../../src/app/dashboard/monitoring/page.js")
@@ -59,6 +65,30 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
   handler satisfies AppPageConfig<"/dashboard">
 }
 
+// Validate ../../src/app/enterprise-sales/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/enterprise-sales/page.js")
+  handler satisfies AppPageConfig<"/enterprise-sales">
+}
+
+// Validate ../../src/app/hodos-management/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/hodos-management/page.js")
+  handler satisfies AppPageConfig<"/hodos-management">
+}
+
+// Validate ../../src/app/law-firm-showcase/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/law-firm-showcase/page.js")
+  handler satisfies AppPageConfig<"/law-firm-showcase">
+}
+
+// Validate ../../src/app/law-firm-ultimate/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/law-firm-ultimate/page.js")
+  handler satisfies AppPageConfig<"/law-firm-ultimate">
+}
+
 // Validate ../../src/app/login/page.tsx
 {
   const handler = {} as typeof import("../../src/app/login/page.js")
@@ -69,6 +99,36 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 {
   const handler = {} as typeof import("../../src/app/page.js")
   handler satisfies AppPageConfig<"/">
+}
+
+// Validate ../../src/app/team/agents/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/agents/page.js")
+  handler satisfies AppPageConfig<"/team/agents">
+}
+
+// Validate ../../src/app/team/firms/[id]/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/firms/[id]/page.js")
+  handler satisfies AppPageConfig<"/team/firms/[id]">
+}
+
+// Validate ../../src/app/team/firms/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/firms/page.js")
+  handler satisfies AppPageConfig<"/team/firms">
+}
+
+// Validate ../../src/app/team/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/page.js")
+  handler satisfies AppPageConfig<"/team">
+}
+
+// Validate ../../src/app/team/tasks/page.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/tasks/page.js")
+  handler satisfies AppPageConfig<"/team/tasks">
 }
 
 // Validate ../../src/app/api/[...path]/route.ts
@@ -87,8 +147,32 @@ type RouteHandlerConfig<Route extends AppRouteHandlerRoutes = AppRouteHandlerRou
 
 
 
+// Validate ../../src/app/hodos-management/layout.tsx
+{
+  const handler = {} as typeof import("../../src/app/hodos-management/layout.js")
+  handler satisfies LayoutConfig<"/hodos-management">
+}
+
+// Validate ../../src/app/law-firm-showcase/layout.tsx
+{
+  const handler = {} as typeof import("../../src/app/law-firm-showcase/layout.js")
+  handler satisfies LayoutConfig<"/law-firm-showcase">
+}
+
+// Validate ../../src/app/law-firm-ultimate/layout.tsx
+{
+  const handler = {} as typeof import("../../src/app/law-firm-ultimate/layout.js")
+  handler satisfies LayoutConfig<"/law-firm-ultimate">
+}
+
 // Validate ../../src/app/layout.tsx
 {
   const handler = {} as typeof import("../../src/app/layout.js")
   handler satisfies LayoutConfig<"/">
+}
+
+// Validate ../../src/app/team/layout.tsx
+{
+  const handler = {} as typeof import("../../src/app/team/layout.js")
+  handler satisfies LayoutConfig<"/team">
 }

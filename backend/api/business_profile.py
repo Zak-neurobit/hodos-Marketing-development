@@ -67,7 +67,7 @@ class ServiceOfferingRequest(BaseModel):
     service_name: str
     service_category: str | None = None
     description: str
-    pricing_model: str = Field(..., regex="^(hourly|fixed|contingency|subscription|custom)$")
+    pricing_model: str = Field(..., pattern="^(hourly|fixed|contingency|subscription|custom)$")
     price_range: dict[str, Any] | None = None
     key_features: list[str] = []
     benefits: list[str] = []

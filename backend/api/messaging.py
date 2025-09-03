@@ -1,4 +1,5 @@
-"""SMS & WhatsApp Marketing API Endpoints
+"""SMS & WhatsApp Marketing API Endpoints.
+
 Revolutionary messaging capabilities that exceed all competitors.
 """
 
@@ -20,8 +21,8 @@ from pydantic import BaseModel
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from core.database import get_db
 from api.auth import get_current_user as get_current_active_user
+from core.database import get_db
 from models import User, Workspace
 from models.messaging import (
     Conversation,
@@ -38,6 +39,7 @@ router = APIRouter()
 
 
 # Request/Response Models
+
 
 class ContactImport(BaseModel):
     """Import contacts."""
@@ -133,6 +135,7 @@ class InboundMessage(BaseModel):
 
 
 # Contact Management
+
 
 @router.post("/lists")
 async def create_list(
@@ -242,9 +245,35 @@ async def import_contacts_csv(
     db: AsyncSession = Depends(get_db),
 ):
     """Import contacts from CSV with enrichment."""
-    # Read CSV
+    # Validate file type
+    if not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only CSV files are allowed")
+
+    # Validate MIME type
+    if file.content_type not in [
+        "text/csv",
+        "application/csv",
+        "application/vnd.ms-excel",
+    ]:
+        raise HTTPException(status_code=400, detail="Invalid file type. Must be CSV")
+
+    # Validate file size (max 10MB)
+    MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
     contents = await file.read()
-    csv_reader = csv.DictReader(io.StringIO(contents.decode("utf-8")))
+    if len(contents) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail="File too large. Maximum size is 10MB",
+        )
+
+    # Validate it's valid UTF-8
+    try:
+        decoded_content = contents.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="File must be valid UTF-8 encoded")
+
+    # Parse CSV with size limits
+    csv_reader = csv.DictReader(io.StringIO(decoded_content))
 
     contacts_data = []
     for row in csv_reader:
@@ -274,6 +303,7 @@ async def import_contacts_csv(
 
 # Message Templates
 
+
 @router.post("/templates")
 async def create_template(
     workspace_id: str,
@@ -296,7 +326,9 @@ async def create_template(
 
     return {
         "template_id": str(template.id),
-        "status": template.whatsapp_status if request.message_type == MessageType.WHATSAPP else "active",
+        "status": template.whatsapp_status
+        if request.message_type == MessageType.WHATSAPP
+        else "active",
         "message": "Template created successfully",
     }
 
@@ -327,7 +359,9 @@ async def get_templates(
                 "name": t.name,
                 "category": t.category,
                 "message_type": t.message_type,
-                "content": t.content[:100] + "..." if len(t.content) > 100 else t.content,
+                "content": t.content[:100] + "..."
+                if len(t.content) > 100
+                else t.content,
                 "variables": t.variables,
                 "times_used": t.times_used,
                 "avg_read_rate": t.avg_read_rate,
@@ -339,6 +373,7 @@ async def get_templates(
 
 
 # Campaign Management
+
 
 @router.post("/campaigns/generate")
 async def generate_campaign(
@@ -406,7 +441,9 @@ async def create_campaign(
         if request.message_type == MessageType.SMS:
             campaign.estimated_cost = list_obj.sms_enabled * 0.0075  # $0.0075 per SMS
         elif request.message_type == MessageType.WHATSAPP:
-            campaign.estimated_cost = list_obj.whatsapp_enabled * 0.005  # $0.005 per WhatsApp
+            campaign.estimated_cost = (
+                list_obj.whatsapp_enabled * 0.005
+            )  # $0.005 per WhatsApp
 
     db.add(campaign)
     await db.commit()
@@ -470,6 +507,7 @@ async def send_campaign(
 
 
 # AI Conversation Management
+
 
 @router.post("/conversations/flows")
 async def create_conversation_flow(
@@ -571,11 +609,14 @@ async def get_conversations(
             for c in conversations
         ],
         "active_count": len([c for c in conversations if c.status == "active"]),
-        "needs_attention": len([c for c in conversations if c.priority in ["high", "urgent"]]),
+        "needs_attention": len(
+            [c for c in conversations if c.priority in ["high", "urgent"]],
+        ),
     }
 
 
 # WhatsApp Business
+
 
 @router.post("/whatsapp/profile")
 async def create_whatsapp_profile(
@@ -632,6 +673,7 @@ async def create_whatsapp_catalog(
 
 
 # Analytics
+
 
 @router.get("/analytics")
 async def get_messaging_analytics(
@@ -701,6 +743,7 @@ async def get_industry_benchmarks(
 
 # Compliance
 
+
 @router.post("/opt-out")
 async def handle_opt_out(
     phone_number: str,
@@ -743,7 +786,7 @@ async def get_compliance_status(
         select(MessagingList).where(
             and_(
                 MessagingList.workspace_id == workspace_id,
-                MessagingList.double_opt_in == False,
+                not MessagingList.double_opt_in,
             ),
         ),
     )

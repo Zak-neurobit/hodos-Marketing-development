@@ -75,7 +75,7 @@ class BatchPredictionRequest(BaseModel):
 class ModelTrainingRequest(BaseModel):
     """Request for model training."""
 
-    model_type: str = Field(..., regex="^(conversion|ctr|ltv|churn|budget)$")
+    model_type: str = Field(..., pattern="^(conversion|ctr|ltv|churn|budget)$")
     hyperparameters: dict[str, Any] | None = None
     validation_split: float = Field(0.2, ge=0.1, le=0.5)
 

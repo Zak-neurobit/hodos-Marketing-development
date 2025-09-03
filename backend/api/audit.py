@@ -1,5 +1,4 @@
-"""Audit API endpoints.
-"""
+"""Audit API endpoints."""
 
 from datetime import UTC, datetime
 from typing import Any
@@ -7,20 +6,22 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.auth import get_current_user
 from core.audit_logger import (
     AuditEventType,
     AuditSeverity,
     audit_context,
     audit_logger,
 )
-from api.auth import get_current_user
 from core.database import get_db
+from core.rbac import Permission, admin_required, require_permission
 from models import User, Workspace
 
 router = APIRouter(prefix="/api/v1/audit")
 
 
 @router.get("/events")
+@require_permission(Permission.VIEW_AUDIT_LOGS)
 async def search_audit_events(
     workspace_id: str | None = None,
     user_id: str | None = None,
@@ -42,7 +43,9 @@ async def search_audit_events(
     # Check permissions
     if workspace_id:
         workspace = await db.get(Workspace, workspace_id)
-        if not workspace or (workspace.owner_id != current_user.id and not current_user.is_superuser):
+        if not workspace or (
+            workspace.owner_id != current_user.id and not current_user.is_superuser
+        ):
             raise HTTPException(status_code=403, detail="Access denied")
     elif not current_user.is_superuser:
         # Non-superusers can only see their own events
@@ -106,7 +109,9 @@ async def get_audit_event(
     # Check permissions
     if event.workspace_id:
         workspace = await db.get(Workspace, event.workspace_id)
-        if not workspace or (workspace.owner_id != current_user.id and not current_user.is_superuser):
+        if not workspace or (
+            workspace.owner_id != current_user.id and not current_user.is_superuser
+        ):
             raise HTTPException(status_code=403, detail="Access denied")
     elif event.user_id != str(current_user.id) and not current_user.is_superuser:
         raise HTTPException(status_code=403, detail="Access denied")
@@ -126,7 +131,9 @@ async def get_audit_statistics(
     # Check permissions
     if workspace_id:
         workspace = await db.get(Workspace, workspace_id)
-        if not workspace or (workspace.owner_id != current_user.id and not current_user.is_superuser):
+        if not workspace or (
+            workspace.owner_id != current_user.id and not current_user.is_superuser
+        ):
             raise HTTPException(status_code=403, detail="Access denied")
     elif not current_user.is_superuser:
         # Get user's workspace
@@ -158,7 +165,10 @@ async def get_user_activity(
         if not target_user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        if hasattr(target_user, "workspace_id") and hasattr(current_user, "workspace_id"):
+        if hasattr(target_user, "workspace_id") and hasattr(
+            current_user,
+            "workspace_id",
+        ):
             if target_user.workspace_id != current_user.workspace_id:
                 raise HTTPException(status_code=403, detail="Access denied")
         else:
@@ -227,7 +237,7 @@ async def get_suspicious_activity(
 @router.get("/export")
 async def export_audit_log(
     workspace_id: str,
-    format: str = Query("json", regex="^(json|csv)$"),
+    format: str = Query("json", pattern="^(json|csv)$"),
     start_date: datetime | None = None,
     end_date: datetime | None = None,
     current_user: User = Depends(get_current_user),
@@ -266,10 +276,14 @@ async def export_audit_log(
     # Set appropriate content type
     if format == "csv":
         media_type = "text/csv"
-        filename = f"audit_log_{workspace_id}_{datetime.now(UTC).strftime('%Y%m%d')}.csv"
+        filename = (
+            f"audit_log_{workspace_id}_{datetime.now(UTC).strftime('%Y%m%d')}.csv"
+        )
     else:
         media_type = "application/json"
-        filename = f"audit_log_{workspace_id}_{datetime.now(UTC).strftime('%Y%m%d')}.json"
+        filename = (
+            f"audit_log_{workspace_id}_{datetime.now(UTC).strftime('%Y%m%d')}.json"
+        )
 
     return Response(
         content=data,

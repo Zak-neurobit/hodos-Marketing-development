@@ -11,8 +11,9 @@ from loguru import logger
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.workspaces import get_current_workspace
+from core.consolidated_rate_limiter import rate_limit
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.rbac import Permission, require_permission
 from models import Workspace
 from services.usage_billing_service import PricingTier, UsageType, usage_billing_service
 
@@ -20,6 +21,7 @@ router = APIRouter(prefix="/api/v1/billing/usage")
 
 
 @router.post("/record")
+@require_permission(Permission.MANAGE_BILLING)
 @rate_limit(tier="premium")
 async def record_usage(
     usage_type: UsageType,
@@ -188,7 +190,12 @@ async def get_usage_alerts(
 @router.get("/optimize")
 @rate_limit(tier="premium")
 async def get_cost_optimizations(
-    target_reduction: float | None = Query(None, ge=0, le=1, description="Target reduction percentage (0-1)"),
+    target_reduction: float | None = Query(
+        None,
+        ge=0,
+        le=1,
+        description="Target reduction percentage (0-1)",
+    ),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Get AI-powered cost optimization recommendations.
@@ -241,13 +248,19 @@ async def enable_auto_optimization(
 
     except Exception as e:
         logger.error(f"Failed to enable auto-optimization: {e!s}")
-        raise HTTPException(status_code=500, detail="Failed to enable auto-optimization")
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to enable auto-optimization",
+        )
 
 
 @router.get("/insights")
 @rate_limit(tier="premium")
 async def get_usage_insights(
-    insight_types: str | None = Query(None, description="Comma-separated insight types"),
+    insight_types: str | None = Query(
+        None,
+        description="Comma-separated insight types",
+    ),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Get AI-powered usage insights.
@@ -311,7 +324,8 @@ async def get_usage_pricing() -> dict[str, Any]:
                     for tier, price in pricing["tiers"].items()
                 },
                 "free_tier": usage_billing_service.free_tier_allowances.get(
-                    usage_type, 0,
+                    usage_type,
+                    0,
                 ),
             }
 
@@ -332,7 +346,7 @@ async def get_usage_history(
     start_date: datetime = Query(..., description="History start date"),
     end_date: datetime = Query(..., description="History end date"),
     usage_type: UsageType | None = None,
-    granularity: str = Query("daily", regex="^(hourly|daily|weekly|monthly)$"),
+    granularity: str = Query("daily", pattern="^(hourly|daily|weekly|monthly)$"),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
     """Get historical usage data.
@@ -371,7 +385,7 @@ async def get_usage_history(
 async def export_usage_data(
     start_date: datetime,
     end_date: datetime,
-    format: str = Query("csv", regex="^(csv|json|xlsx)$"),
+    format: str = Query("csv", pattern="^(csv|json|xlsx)$"),
     include_details: bool = Query(True),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:
@@ -443,24 +457,43 @@ async def compare_usage_periods(
             },
             "changes": {},
             "cost_change": {
-                "absolute": period2_usage["total_cost"]["cents"] - period1_usage["total_cost"]["cents"],
-                "percentage": ((period2_usage["total_cost"]["cents"] - period1_usage["total_cost"]["cents"]) /
-                              period1_usage["total_cost"]["cents"] * 100) if period1_usage["total_cost"]["cents"] > 0 else 0,
+                "absolute": period2_usage["total_cost"]["cents"]
+                - period1_usage["total_cost"]["cents"],
+                "percentage": (
+                    (
+                        period2_usage["total_cost"]["cents"]
+                        - period1_usage["total_cost"]["cents"]
+                    )
+                    / period1_usage["total_cost"]["cents"]
+                    * 100
+                )
+                if period1_usage["total_cost"]["cents"] > 0
+                else 0,
             },
         }
 
         # Compare by usage type
         for usage_type in UsageType:
             type_str = usage_type.value
-            p1_data = period1_usage["usage_by_type"].get(type_str, {"quantity": 0, "cost_cents": 0})
-            p2_data = period2_usage["usage_by_type"].get(type_str, {"quantity": 0, "cost_cents": 0})
+            p1_data = period1_usage["usage_by_type"].get(
+                type_str,
+                {"quantity": 0, "cost_cents": 0},
+            )
+            p2_data = period2_usage["usage_by_type"].get(
+                type_str, {"quantity": 0, "cost_cents": 0}
+            )
 
             if p1_data["quantity"] > 0 or p2_data["quantity"] > 0:
                 comparison["changes"][type_str] = {
                     "quantity_change": p2_data["quantity"] - p1_data["quantity"],
                     "cost_change_cents": p2_data["cost_cents"] - p1_data["cost_cents"],
-                    "percentage_change": ((p2_data["quantity"] - p1_data["quantity"]) /
-                                        p1_data["quantity"] * 100) if p1_data["quantity"] > 0 else 100,
+                    "percentage_change": (
+                        (p2_data["quantity"] - p1_data["quantity"])
+                        / p1_data["quantity"]
+                        * 100
+                    )
+                    if p1_data["quantity"] > 0
+                    else 100,
                 }
 
         return {
@@ -501,30 +534,38 @@ async def get_plan_recommendations(
         monthly_cost = current_usage["total_cost"]["cents"]
 
         if monthly_cost < 10000:  # Less than $100
-            recommendations.append({
-                "plan": "pay-as-you-go",
-                "reason": "Low usage makes pay-as-you-go most cost-effective",
-                "estimated_savings": "No commitment required",
-                "confidence": 0.9,
-            })
+            recommendations.append(
+                {
+                    "plan": "pay-as-you-go",
+                    "reason": "Low usage makes pay-as-you-go most cost-effective",
+                    "estimated_savings": "No commitment required",
+                    "confidence": 0.9,
+                },
+            )
         elif monthly_cost > 50000:  # More than $500
-            recommendations.append({
-                "plan": "enterprise",
-                "reason": "High usage qualifies for volume discounts",
-                "estimated_savings": "Up to 40% with enterprise agreement",
-                "confidence": 0.85,
-            })
+            recommendations.append(
+                {
+                    "plan": "enterprise",
+                    "reason": "High usage qualifies for volume discounts",
+                    "estimated_savings": "Up to 40% with enterprise agreement",
+                    "confidence": 0.85,
+                },
+            )
 
         # Check for specific usage patterns
         if "ai_content_generation" in current_usage["usage_by_type"]:
-            ai_usage = current_usage["usage_by_type"]["ai_content_generation"]["quantity"]
+            ai_usage = current_usage["usage_by_type"]["ai_content_generation"][
+                "quantity"
+            ]
             if ai_usage > 5000:
-                recommendations.append({
-                    "plan": "ai-unlimited",
-                    "reason": "High AI usage would benefit from unlimited plan",
-                    "estimated_savings": f"${(monthly_cost * 0.3) / 100:.2f}/month",
-                    "confidence": 0.8,
-                })
+                recommendations.append(
+                    {
+                        "plan": "ai-unlimited",
+                        "reason": "High AI usage would benefit from unlimited plan",
+                        "estimated_savings": f"${(monthly_cost * 0.3) / 100:.2f}/month",
+                        "confidence": 0.8,
+                    },
+                )
 
         return {
             "status": "success",

@@ -19,21 +19,116 @@ This agent is the ultimate keyword research specialist with deep knowledge of:
 
 import asyncio
 import json
-import re
+import logging
+import statistics
 from datetime import UTC, datetime, timedelta
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Optional, Union, Tuple
 from enum import Enum
-from urllib.parse import quote_plus
+from decimal import Decimal, ROUND_HALF_UP
 
-from langchain_core.tools import Tool, tool
-from langchain_core.messages import AIMessage, HumanMessage
-from loguru import logger
-from sqlalchemy.ext.asyncio import AsyncSession
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
 
-from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
-from core.config import settings
-from core.ai_service import AIService
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+    
+    # Create simple message classes if langchain not available
+    class AIMessage:
+        def __init__(self, content: str):
+            self.content = content
+    
+    class HumanMessage:
+        def __init__(self, content: str):
+            self.content = content
 
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 class KeywordDifficulty(Enum):
     VERY_EASY = "very_easy"      # 0-20

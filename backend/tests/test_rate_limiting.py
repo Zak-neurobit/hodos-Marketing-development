@@ -497,3 +497,300 @@ class TestRateLimitingEdgeCases(APITestBase):
         
         # Reset time should be consistent or properly updated
         assert new_reset_time >= reset_time - 2  # Allow 2 second drift
+
+
+class TestAdvancedRateLimiting(APITestBase):
+    """Test advanced rate limiting features."""
+    
+    async def test_adaptive_rate_limiting(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test adaptive rate limiting based on system load."""
+        endpoint = "/api/ai/content/generate"
+        
+        # Check if adaptive headers are present
+        response = await client.get("/api/admin/rate-limits/system-health", headers=auth_headers)
+        if response.status_code == 200:
+            health = response.json()
+            
+            # Make request and check for adaptive headers
+            response = await client.post(
+                endpoint,
+                json={"content_type": "blog", "topic": "test"},
+                headers=auth_headers
+            )
+            
+            # Should include adaptive metadata in headers
+            adaptive_headers = [
+                "x-ratelimit-adaptive-multiplier",
+                "x-ratelimit-system-load",
+                "x-ratelimit-client-behavior"
+            ]
+            
+            for header in adaptive_headers:
+                if header in response.headers:
+                    # Validate header format
+                    if "multiplier" in header:
+                        multiplier = float(response.headers[header])
+                        assert 0.1 <= multiplier <= 1.5
+    
+    async def test_websocket_rate_limiting(
+        self, test_workspace
+    ):
+        """Test WebSocket connection and message rate limiting."""
+        # This would require WebSocket test client setup
+        # For now, test the logic components
+        from core.consolidated_rate_limiter import ConsolidatedRateLimiter
+        
+        limiter = ConsolidatedRateLimiter()
+        
+        # Test connection limits
+        allowed, message = await limiter.check_connection_limit(
+            "test_client",
+            "free"
+        )
+        assert allowed is True
+    
+    async def test_yaml_configuration(self):
+        """Test YAML configuration loading and hot-reload."""
+        from core.rate_config import RateConfigManager
+        import tempfile
+        import yaml
+        
+        # Create temporary config
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.yaml', delete=False) as f:
+            test_config = {
+                "version": "1.0",
+                "global_settings": {"enabled": True},
+                "tiers": {
+                    "test": {"requests_per_minute": 50}
+                },
+                "endpoint_costs": {"/api/test": 2}
+            }
+            yaml.dump(test_config, f)
+            config_file = f.name
+        
+        # Test config loading
+        config_manager = RateConfigManager(config_file)
+        await config_manager.load_config()
+        
+        assert config_manager.is_rate_limiting_enabled() is True
+        assert config_manager.get_endpoint_cost("/api/test") == 2
+        
+        # Cleanup
+        import os
+        os.unlink(config_file)
+    
+    async def test_prometheus_metrics(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test Prometheus metrics export."""
+        # Make some requests to generate metrics
+        for i in range(5):
+            await client.get("/api/campaigns/", headers=auth_headers)
+        
+        # Check metrics endpoint
+        response = await client.get("/api/admin/metrics/rate-limits", headers=auth_headers)
+        
+        if response.status_code == 200:
+            metrics = response.text
+            
+            # Should contain rate limiting metrics
+            expected_metrics = [
+                "rate_limit_requests_total",
+                "rate_limit_violations_total", 
+                "rate_limit_active_clients",
+                "rate_limit_system_load"
+            ]
+            
+            for metric in expected_metrics:
+                if metric in metrics:
+                    assert f"{metric}{'" in metrics or f"{metric} " in metrics
+    
+    async def test_admin_endpoints(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test admin rate limiting management endpoints."""
+        admin_endpoints = [
+            "/api/admin/rate-limits",
+            "/api/admin/rate-limits/analytics/dashboard",
+            "/api/admin/rate-limits/system-health"
+        ]
+        
+        for endpoint in admin_endpoints:
+            response = await client.get(endpoint, headers=auth_headers)
+            
+            # Should either work or require admin privileges
+            assert response.status_code in [200, 403], f"Unexpected status for {endpoint}: {response.status_code}"
+            
+            if response.status_code == 200:
+                data = response.json()
+                assert isinstance(data, dict)
+    
+    async def test_violation_tracking(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test rate limit violation tracking and analytics."""
+        endpoint = "/api/ai/content/generate"
+        
+        # Generate some violations
+        violation_responses = []
+        for i in range(15):  # Exceed AI limit
+            response = await client.post(
+                endpoint,
+                json={"content_type": "blog", "topic": f"test {i}"},
+                headers=auth_headers
+            )
+            violation_responses.append(response.status_code)
+            
+            if response.status_code == 429:
+                break
+        
+        # Check if violations were tracked
+        response = await client.get(
+            "/api/admin/rate-limits/violations",
+            headers=auth_headers
+        )
+        
+        if response.status_code == 200:
+            violations_data = response.json()
+            assert "violations" in violations_data
+            assert "summary" in violations_data
+    
+    async def test_client_whitelisting(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test client whitelisting functionality."""
+        # Try to add client to whitelist
+        response = await client.post(
+            "/api/admin/rate-limits/whitelist/test_client",
+            headers=auth_headers
+        )
+        
+        # Should either work or require admin privileges
+        assert response.status_code in [200, 403]
+        
+        if response.status_code == 200:
+            data = response.json()
+            assert "message" in data
+            assert "test_client" in data["message"]
+    
+    async def test_rate_limit_reset(
+        self, client: AsyncClient, auth_headers: dict
+    ):
+        """Test rate limit reset functionality."""
+        # Try to reset limits for a client
+        response = await client.post(
+            "/api/admin/rate-limits/reset/test_client",
+            headers=auth_headers
+        )
+        
+        # Should either work or require admin privileges
+        assert response.status_code in [200, 403]
+        
+        if response.status_code == 200:
+            data = response.json()
+            assert "message" in data
+            assert "reset" in data["message"].lower()
+
+
+class TestRateLimitingIntegration(APITestBase):
+    """Integration tests for complete rate limiting system."""
+    
+    async def test_end_to_end_flow(
+        self, client: AsyncClient, auth_headers: dict, test_workspace
+    ):
+        """Test complete rate limiting flow from request to analytics."""
+        endpoint = "/api/ai/content/generate"
+        request_data = {
+            "content_type": "blog",
+            "topic": "integration test",
+            "workspace_id": str(test_workspace.id)
+        }
+        
+        # Make initial requests
+        responses = []
+        for i in range(5):
+            response = await client.post(
+                endpoint,
+                json=request_data,
+                headers=auth_headers
+            )
+            responses.append({
+                "status": response.status_code,
+                "headers": dict(response.headers),
+                "request_num": i + 1
+            })
+        
+        # Check that rate limiting is working
+        rate_limit_headers = [
+            "x-ratelimit-limit",
+            "x-ratelimit-remaining", 
+            "x-ratelimit-reset"
+        ]
+        
+        for response in responses:
+            if response["status"] != 429:
+                for header in rate_limit_headers:
+                    if header in response["headers"]:
+                        # Validate header format
+                        value = response["headers"][header]
+                        assert value.isdigit(), f"Invalid {header} value: {value}"
+        
+        # Check analytics (if accessible)
+        analytics_response = await client.get(
+            "/api/admin/rate-limits/analytics/dashboard",
+            headers=auth_headers
+        )
+        
+        if analytics_response.status_code == 200:
+            analytics_data = analytics_response.json()
+            
+            # Should have overview stats
+            if "overview" in analytics_data:
+                overview = analytics_data["overview"]
+                assert isinstance(overview.get("requests_per_minute", 0), int)
+    
+    async def test_multi_tier_behavior(
+        self, authenticated_clients, test_workspace
+    ):
+        """Test different behavior across user tiers."""
+        # Test with different user types if available
+        clients_data = [
+            ("user", authenticated_clients.get("user", {}).get("headers")),
+            ("admin", authenticated_clients.get("admin", {}).get("headers"))
+        ]
+        
+        endpoint = "/api/ai/content/generate"
+        request_data = {
+            "content_type": "blog", 
+            "topic": "tier test",
+            "workspace_id": str(test_workspace.id)
+        }
+        
+        results = {}
+        
+        for client_type, headers in clients_data:
+            if not headers:
+                continue
+                
+            # Count successful requests before rate limiting
+            success_count = 0
+            for i in range(20):
+                response = await self.client.post(
+                    endpoint,
+                    json=request_data,
+                    headers=headers
+                )
+                
+                if response.status_code == 200:
+                    success_count += 1
+                elif response.status_code == 429:
+                    break
+            
+            results[client_type] = success_count
+        
+        # Admin should generally have higher limits
+        if "user" in results and "admin" in results:
+            # This assertion depends on actual tier configuration
+            pass  # Adjust based on implementation

@@ -5,10 +5,24 @@ Replaces CrewAI with production-grade agent orchestration
 
 from typing import Dict, List, Any, Optional, TypedDict, Annotated
 from langgraph.graph import StateGraph, END
-from langgraph.prebuilt import ToolExecutor, ToolInvocation
+# Handle different LangGraph versions for tool execution
+try:
+    from langgraph.prebuilt import ToolExecutor, ToolInvocation
+except ImportError:
+    # For newer LangGraph versions, ToolExecutor might be in different location
+    try:
+        from langgraph.prebuilt import ToolNode as ToolExecutor
+        from langchain_core.messages import ToolMessage as ToolInvocation
+    except ImportError:
+        raise ImportError(
+            "LangGraph ToolExecutor/ToolInvocation not found. "
+            "Please install the correct version of langgraph: pip install langgraph"
+        )
+
 from langgraph.checkpoint.memory import MemorySaver
 from langchain_core.messages import HumanMessage, AIMessage, BaseMessage
 from langchain_openai import ChatOpenAI
+import os
 from pydantic import BaseModel, Field
 import operator
 import logging
@@ -33,14 +47,39 @@ class BaseAgent:
         name: str,
         model: Optional[ChatOpenAI] = None,
         tools: Optional[List] = None,
-        temperature: float = 0.7
+        temperature: float = 0.7,
+        openai_api_key: Optional[str] = None
     ):
         self.name = name
-        self.model = model or ChatOpenAI(temperature=temperature)
+        if model:
+            self.model = model
+        else:
+            # Require OpenAI API key for production
+            api_key = openai_api_key or os.getenv("OPENAI_API_KEY")
+            if not api_key:
+                raise ValueError(
+                    f"OpenAI API key is required for agent '{name}'. "
+                    "Set OPENAI_API_KEY environment variable or pass openai_api_key parameter."
+                )
+            
+            try:
+                self.model = ChatOpenAI(
+                    temperature=temperature,
+                    openai_api_key=api_key
+                )
+                # Test the connection
+                self.model.invoke([HumanMessage(content="test")])
+            except Exception as e:
+                raise RuntimeError(
+                    f"Failed to initialize ChatOpenAI for agent '{name}': {e}. "
+                    "Please check your API key and internet connection."
+                )
+        
         self.tools = tools or []
         self.tool_executor = ToolExecutor(self.tools) if tools else None
         self.graph = None
         self._build_graph()
+    
     
     def _build_graph(self):
         """Build the state graph for the agent"""

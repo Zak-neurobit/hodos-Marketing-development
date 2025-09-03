@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User, Workspace
 from services.ar_vr_preview_service import (
     ContentFormat,
@@ -181,7 +181,7 @@ async def start_preview_session(
 @rate_limit(tier="standard")
 async def track_session_event(
     session_id: str,
-    event_type: str = Query(..., regex="^(interaction|gaze|performance|custom)$"),
+    event_type: str = Query(..., pattern="^(interaction|gaze|performance|custom)$"),
     event_data: dict[str, Any] = {},
     current_user: User = Depends(get_current_user),
 ) -> dict[str, Any]:

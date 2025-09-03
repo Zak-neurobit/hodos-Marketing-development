@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from api.workspaces import get_current_workspace
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User, Workspace
 from services.usage_billing_service import UsageType, usage_billing_service
 from services.voice_command_service import (
@@ -406,7 +406,7 @@ async def submit_command_feedback(
 @router.get("/stats")
 @rate_limit(tier="premium")
 async def get_voice_stats(
-    period: str = Query("week", regex="^(day|week|month)$"),
+    period: str = Query("week", pattern="^(day|week|month)$"),
     current_user: User = Depends(get_current_user),
     workspace: Workspace = Depends(get_current_workspace),
 ) -> dict[str, Any]:

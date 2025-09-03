@@ -27,8 +27,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import settings
 from loguru import logger
 from models.campaign import Campaign
-# from services.ai_generator import AIContentGenerator as AIContentService
-# from services.analytics_service import AnalyticsService
 from services.s3_service import S3Service
 
 

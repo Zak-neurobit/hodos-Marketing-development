@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.cache import cache_service
 from core.database import get_db
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User
 from services.marketplace_service import (
     ItemCategory,
@@ -85,10 +85,48 @@ async def create_marketplace_item(
         )
         image_urls.append(image_url)
 
-    # Upload files if provided
+    # Upload files if provided with validation
     file_data = []
     if files:
+        # Validate total file size
+        total_size = sum(file.size if hasattr(file, 'size') else 0 for file in files)
+        MAX_TOTAL_SIZE = 500 * 1024 * 1024  # 500MB total
+        if total_size > MAX_TOTAL_SIZE:
+            raise HTTPException(status_code=400, detail="Total file size exceeds 500MB limit")
+        
+        # Allowed file types for marketplace items
+        ALLOWED_FILE_TYPES = {
+            "application/zip", "application/x-zip-compressed",  # ZIP files
+            "application/pdf",  # PDFs
+            "text/plain", "text/csv", "text/html", "text/css",  # Text files
+            "application/json", "application/xml",  # Data files
+            "application/javascript", "text/javascript",  # JS files
+            "image/svg+xml",  # SVG files
+        }
+        
+        ALLOWED_EXTENSIONS = {
+            '.zip', '.pdf', '.txt', '.csv', '.html', '.css', 
+            '.js', '.json', '.xml', '.svg', '.md', '.py', 
+            '.jsx', '.tsx', '.ts', '.yaml', '.yml'
+        }
+        
         for file in files[:10]:  # Limit to 10 files
+            # Validate file extension
+            if not any(file.filename.lower().endswith(ext) for ext in ALLOWED_EXTENSIONS):
+                raise HTTPException(
+                    status_code=400, 
+                    detail=f"File type not allowed: {file.filename}. Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"
+                )
+            
+            # Validate MIME type if available
+            if file.content_type and file.content_type not in ALLOWED_FILE_TYPES:
+                # Allow some flexibility for text files with different MIME types
+                if not file.content_type.startswith(('text/', 'application/')):
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"File MIME type not allowed: {file.content_type}"
+                    )
+            
             file_url = await storage_service.upload_file(
                 file=file,
                 folder=f"marketplace/{current_user.id}/files",
@@ -97,7 +135,7 @@ async def create_marketplace_item(
             file_data.append({
                 "name": file.filename,
                 "path": file_url,
-                "size": file.size,
+                "size": file.size if hasattr(file, 'size') else 0,
                 "content_type": file.content_type,
             })
 
@@ -204,7 +242,7 @@ async def search_marketplace(
     price_min: float | None = Query(None, ge=0, description="Minimum price"),
     price_max: float | None = Query(None, ge=0, description="Maximum price"),
     license_type: LicenseType | None = Query(None, description="License type"),
-    sort_by: str = Query("relevance", regex="^(relevance|price|rating|downloads)$"),
+    sort_by: str = Query("relevance", pattern="^(relevance|price|rating|downloads)$"),
     offset: int = Query(0, ge=0),
     limit: int = Query(20, ge=1, le=100),
     current_user: User | None = Depends(get_current_user),
@@ -440,7 +478,7 @@ async def get_seller_items(
 @rate_limit(tier="premium")
 async def request_payout(
     amount: float = Query(..., gt=0),
-    payout_method: str = Query("bank_transfer", regex="^(bank_transfer|paypal|stripe)$"),
+    payout_method: str = Query("bank_transfer", pattern="^(bank_transfer|paypal|stripe)$"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
@@ -523,7 +561,7 @@ async def get_featured_items(
 @router.get("/trending")
 @rate_limit(tier="standard")
 async def get_trending_items(
-    period: str = Query("week", regex="^(day|week|month)$"),
+    period: str = Query("week", pattern="^(day|week|month)$"),
     limit: int = Query(10, ge=1, le=20),
 ) -> dict[str, Any]:
     """Get trending marketplace items.
@@ -596,7 +634,7 @@ async def get_user_purchases(
 @rate_limit(tier="standard")
 async def register_as_seller(
     business_name: str = Query(..., min_length=3, max_length=100),
-    business_email: str = Query(..., regex="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"),
+    business_email: str = Query(..., pattern="^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"),
     tax_id: str | None = None,
     payout_details: dict[str, Any] | None = None,
     current_user: User = Depends(get_current_user),

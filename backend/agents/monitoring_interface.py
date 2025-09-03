@@ -73,9 +73,9 @@ except ImportError:
     AIService = None
     
 try:
-    from core.database import get_session
+    from core.database import get_db
 except ImportError:
-    get_session = None
+    get_db = None
 
 # Import monitoring infrastructure
 try:
@@ -103,7 +103,8 @@ except ImportError:
 
 # Try to import models
 try:
-    from models.user import User, Workspace
+    from models.user import User
+    from models.workspace import Workspace
     from models.campaign import Campaign
 except ImportError:
     User = None

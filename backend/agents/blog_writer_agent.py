@@ -5,10 +5,107 @@ Generates high-quality blog content with SEO optimization and comprehensive rese
 
 import asyncio
 import json
-import re
-from datetime import datetime, UTC
-from typing import Dict, List, Any, Optional
-from decimal import Decimal
+import logging
+import statistics
+from datetime import UTC, datetime, timedelta
+from typing import Any, Dict, List, Optional, Union, Tuple
+from enum import Enum
+from decimal import Decimal, ROUND_HALF_UP
+
+# Try to import optional dependencies, use fallbacks if not available
+try:
+    from loguru import logger
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+    
+try:
+    from sqlalchemy import func, and_, or_, desc
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import selectinload
+    SQLALCHEMY_AVAILABLE = True
+except ImportError:
+    AsyncSession = None
+    SQLALCHEMY_AVAILABLE = False
+
+# Try to import langchain components, fall back to simple implementation
+try:
+    from langchain_core.tools import tool
+    from langchain_core.messages import AIMessage, HumanMessage
+    from core.langgraph_base import BaseAgent, MarketingAgent, AgentState
+    LANGCHAIN_AVAILABLE = True
+except ImportError:
+    from core.simple_base import BaseAgent
+    MarketingAgent = BaseAgent
+    LANGCHAIN_AVAILABLE = False
+    
+    # Create a simple tool decorator if langchain not available
+    def tool(func):
+        return func
+
+# Try to import optional services
+try:
+    from core.config import settings
+except ImportError:
+    settings = None
+    
+try:
+    from core.ai_service import AIService
+except ImportError:
+    AIService = None
+    
+try:
+    from core.database import get_db
+except ImportError:
+    get_db = None
+    
+# Try to import models
+try:
+    from models.campaign import Campaign, Platform, CampaignStatus
+except ImportError:
+    Campaign = None
+    Platform = None
+    CampaignStatus = None
+    
+try:
+    from models.user import User
+    from models.workspace import Workspace
+except ImportError:
+    User = None
+    Workspace = None
+
+# Try to import pydantic
+try:
+    from pydantic import BaseModel, Field, validator
+except ImportError:
+    BaseModel = object
+    Field = lambda default=None, **kwargs: default
+    def validator(*args, **kwargs):
+        def decorator(func):
+            return func
+        return decorator
+
+# Try to import optional services
+try:
+    import numpy as np
+    NUMPY_AVAILABLE = True
+except ImportError:
+    np = None
+    NUMPY_AVAILABLE = False
+
+try:
+    import stripe
+    STRIPE_AVAILABLE = True
+except ImportError:
+    stripe = None
+    STRIPE_AVAILABLE = False
+
+try:
+    import httpx
+    HTTPX_AVAILABLE = True
+except ImportError:
+    httpx = None
+    HTTPX_AVAILABLE = False
 
 try:
     from langchain.schema import AIMessage, HumanMessage
@@ -33,7 +130,7 @@ except ImportError:
         def invoke(self, messages):
             return AIMessage("Mock response")
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 try:
@@ -78,20 +175,20 @@ class BlogPostRequest(BaseModel):
     topic: str = Field(..., min_length=5, max_length=500)
     target_keywords: List[str] = Field(..., min_items=1, max_items=10)
     word_count: int = Field(default=1500, ge=800, le=5000)
-    tone: str = Field(default="informative", regex="^(informative|conversational|professional|casual|authoritative)$")
+    tone: str = Field(default="informative", pattern="^(informative|conversational|professional|casual|authoritative)$")
     target_audience: str = Field(..., min_length=5, max_length=300)
     industry: str = Field(..., min_length=3, max_length=100)
     include_images: bool = Field(default=True)
     include_cta: bool = Field(default=True)
     meta_description_length: int = Field(default=155, ge=120, le=160)
     
-    @validator('target_keywords')
+    @field_validator('target_keywords')
     def sanitize_keywords(cls, v):
         # Sanitize keywords - remove special characters except hyphens and spaces
         sanitized = [re.sub(r'[^a-zA-Z0-9\s\-]', '', kw.strip()) for kw in v]
         return [kw for kw in sanitized if kw and len(kw) <= 100]
     
-    @validator('title')
+    @field_validator('title')
     def validate_title(cls, v):
         # Remove any HTML tags and excessive special characters
         title = re.sub(r'<[^>]*>', '', v)
@@ -108,7 +205,7 @@ class BlogOutlineRequest(BaseModel):
     target_audience: str = Field(..., min_length=5, max_length=300)
     include_faq: bool = Field(default=True)
     
-    @validator('target_keywords')
+    @field_validator('target_keywords')
     def sanitize_keywords(cls, v):
         sanitized = [re.sub(r'[^a-zA-Z0-9\s\-]', '', kw.strip()) for kw in v]
         return [kw for kw in sanitized if kw and len(kw) <= 100]
@@ -121,9 +218,9 @@ class TopicResearchRequest(BaseModel):
     competitor_analysis: bool = Field(default=True)
     trending_topics: bool = Field(default=True)
     content_gaps: bool = Field(default=True)
-    research_depth: str = Field(default="comprehensive", regex="^(basic|comprehensive|deep)$")
+    research_depth: str = Field(default="comprehensive", pattern="^(basic|comprehensive|deep)$")
     
-    @validator('keywords')
+    @field_validator('keywords')
     def sanitize_keywords(cls, v):
         sanitized = [re.sub(r'[^a-zA-Z0-9\s\-]', '', kw.strip()) for kw in v]
         return [kw for kw in sanitized if kw and len(kw) <= 100]
@@ -139,12 +236,12 @@ class SEOOptimizationRequest(BaseModel):
     optimize_meta: bool = Field(default=True)
     add_schema_markup: bool = Field(default=True)
     
-    @validator('target_keywords')
+    @field_validator('target_keywords')
     def sanitize_keywords(cls, v):
         sanitized = [re.sub(r'[^a-zA-Z0-9\s\-]', '', kw.strip()) for kw in v]
         return [kw for kw in sanitized if kw and len(kw) <= 100]
     
-    @validator('focus_keyword')
+    @field_validator('focus_keyword')
     def sanitize_focus_keyword(cls, v):
         return re.sub(r'[^a-zA-Z0-9\s\-]', '', v.strip())
 
@@ -157,7 +254,7 @@ class MetadataRequest(BaseModel):
     focus_keyword: str = Field(..., min_length=2, max_length=100)
     meta_description_length: int = Field(default=155, ge=120, le=160)
     
-    @validator('target_keywords')
+    @field_validator('target_keywords')
     def sanitize_keywords(cls, v):
         sanitized = [re.sub(r'[^a-zA-Z0-9\s\-]', '', kw.strip()) for kw in v]
         return [kw for kw in sanitized if kw and len(kw) <= 100]

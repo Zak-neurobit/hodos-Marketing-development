@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from api.auth import get_current_user
 from core.database import get_db
 from core.permissions import Permission, PermissionChecker
-from core.rate_limiter import rate_limit
+from core.consolidated_rate_limiter import rate_limit
 from models import User
 from services.ml_drift_detection_service import (
     DriftSeverity,
@@ -237,7 +237,7 @@ async def get_drift_history(
 @router.get("/alerts")
 @rate_limit(tier="standard")
 async def get_drift_alerts(
-    status: str = Query("active", regex="^(active|resolved|all)$"),
+    status: str = Query("active", pattern="^(active|resolved|all)$"),
     severity: DriftSeverity | None = None,
     limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
@@ -406,7 +406,7 @@ async def get_drift_thresholds(
 async def schedule_model_retraining(
     model_name: str,
     reason: str,
-    priority: str = Query("normal", regex="^(urgent|high|normal|low)$"),
+    priority: str = Query("normal", pattern="^(urgent|high|normal|low)$"),
     background_tasks: BackgroundTasks = BackgroundTasks(),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.SYSTEM_ADMIN])),
@@ -466,7 +466,7 @@ async def schedule_model_retraining(
 @rate_limit(tier="standard")
 async def get_model_performance(
     model_name: str,
-    time_range: str = Query("7d", regex="^(1d|7d|30d|90d)$"),
+    time_range: str = Query("7d", pattern="^(1d|7d|30d|90d)$"),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.ANALYTICS_VIEW])),
 ) -> dict[str, Any]:
@@ -569,7 +569,7 @@ async def list_monitored_models(
 @rate_limit(tier="premium")
 async def reset_model_baseline(
     model_name: str,
-    baseline_type: str = Query(..., regex="^(all|distribution|performance|predictions|correlations)$"),
+    baseline_type: str = Query(..., pattern="^(all|distribution|performance|predictions|correlations)$"),
     current_user: User = Depends(get_current_user),
     _: User = Depends(PermissionChecker([Permission.SYSTEM_ADMIN])),
     db: AsyncSession = Depends(get_db),

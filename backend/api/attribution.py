@@ -23,7 +23,7 @@ class AttributionAnalysisRequest(BaseModel):
 
     model_type: str = Field(
         default="data_driven",
-        regex="^(last_click|first_click|linear|time_decay|position_based|data_driven|markov_chain|shapley_value)$",
+        pattern="^(last_click|first_click|linear|time_decay|position_based|data_driven|markov_chain|shapley_value)$",
     )
     start_date: datetime
     end_date: datetime
@@ -521,7 +521,7 @@ async def export_attribution_data(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
     model_type: str = Query("data_driven"),
-    format: str = Query("csv", regex="^(csv|json|excel)$"),
+    format: str = Query("csv", pattern="^(csv|json|excel)$"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):

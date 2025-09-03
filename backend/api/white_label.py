@@ -32,8 +32,8 @@ class CreateAgencyRequest(BaseModel):
     """Request to create an agency."""
 
     name: str = Field(..., min_length=3, max_length=100)
-    slug: str = Field(..., min_length=3, max_length=50, regex="^[a-z0-9-]+$")
-    plan_type: str = Field(default="starter", regex="^(starter|professional|enterprise)$")
+    slug: str = Field(..., min_length=3, max_length=50, pattern="^[a-z0-9-]+$")
+    plan_type: str = Field(default="starter", pattern="^(starter|professional|enterprise)$")
 
 
 class UpdateBrandingRequest(BaseModel):
@@ -41,8 +41,8 @@ class UpdateBrandingRequest(BaseModel):
 
     logo_url: HttpUrl | None = None
     favicon_url: HttpUrl | None = None
-    primary_color: str | None = Field(None, regex="^#?[0-9A-Fa-f]{6}$")
-    secondary_color: str | None = Field(None, regex="^#?[0-9A-Fa-f]{6}$")
+    primary_color: str | None = Field(None, pattern="^#?[0-9A-Fa-f]{6}$")
+    secondary_color: str | None = Field(None, pattern="^#?[0-9A-Fa-f]{6}$")
     custom_css: str | None = None
 
 
@@ -56,7 +56,7 @@ class CreateClientRequest(BaseModel):
     """Request to create a client."""
 
     company_name: str = Field(..., min_length=2, max_length=100)
-    contact_email: str = Field(..., regex="^[\\w\\.\\-]+@[\\w\\.\\-]+\\.\\w+$")
+    contact_email: str = Field(..., pattern="^[\\w\\.\\-]+@[\\w\\.\\-]+\\.\\w+$")
     contact_phone: str | None = None
     allowed_platforms: list[str] | None = Field(default=["facebook", "google", "tiktok", "linkedin"])
     permissions: dict[str, bool] | None = None
@@ -66,15 +66,15 @@ class CreateClientRequest(BaseModel):
 class InviteUserRequest(BaseModel):
     """Request to invite user to client."""
 
-    email: str = Field(..., regex="^[\\w\\.\\-]+@[\\w\\.\\-]+\\.\\w+$")
-    role: str = Field(default="viewer", regex="^(viewer|editor|admin)$")
+    email: str = Field(..., pattern="^[\\w\\.\\-]+@[\\w\\.\\-]+\\.\\w+$")
+    role: str = Field(default="viewer", pattern="^(viewer|editor|admin)$")
 
 
 class CreateTemplateRequest(BaseModel):
     """Request to create white-label template."""
 
     name: str = Field(..., min_length=3, max_length=100)
-    type: str = Field(..., regex="^(email|report|dashboard)$")
+    type: str = Field(..., pattern="^(email|report|dashboard)$")
     content: str
     variables: dict[str, Any] | None = None
     is_default: bool = Field(default=False)
@@ -84,8 +84,8 @@ class ScheduleReportRequest(BaseModel):
     """Request to schedule client report."""
 
     name: str = Field(..., min_length=3, max_length=100)
-    type: str = Field(..., regex="^(performance|roi|campaign|custom)$")
-    frequency: str = Field(..., regex="^(daily|weekly|monthly)$")
+    type: str = Field(..., pattern="^(performance|roi|campaign|custom)$")
+    frequency: str = Field(..., pattern="^(daily|weekly|monthly)$")
     recipients: list[str]
     filters: dict[str, Any] | None = None
     include_sections: list[str] | None = None
