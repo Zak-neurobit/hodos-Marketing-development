@@ -762,8 +762,7 @@ class TestHeaderInjection:
                     for header in malicious_headers:
                         if header.lower() in str(response.headers).lower():
                             # Check if the payload is reflected in the header value
-                            if any(part of payload in str(response.headers).lower() 
-                                  for part in ["admin=true", "evil.com"]):
+                            if any(part in payload for part in ["admin=true", "evil.com"]) and any(part in str(response.headers).lower() for part in ["admin=true", "evil.com"]):
                                 header_injection_findings.append({
                                     "endpoint": endpoint,
                                     "payload": payload,

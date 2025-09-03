@@ -267,7 +267,7 @@ class TestClioIntegrationService:
         assert "client_number" in mapped_data
 
 
-class TestMyCase Integration Service:
+class TestMyCaseIntegrationService:
     """Test MyCase integration service functionality."""
 
     @pytest.fixture
