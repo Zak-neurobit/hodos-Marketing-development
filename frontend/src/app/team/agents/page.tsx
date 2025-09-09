@@ -10,7 +10,7 @@ import {
   TrendingUp,
   AlertCircle,
   Cpu,
-  Memory,
+  Database,
   Activity,
   BarChart3,
   RefreshCw,
@@ -454,7 +454,7 @@ export default function AgentsPage() {
                   <span className="text-sm">{agent.cpu_usage}%</span>
                 </div>
                 <div className="flex items-center space-x-1">
-                  <Memory className="w-3 h-3 text-gray-400" />
+                  <Database className="w-3 h-3 text-gray-400" />
                   <span className="text-sm">{agent.memory_usage}%</span>
                 </div>
               </div>

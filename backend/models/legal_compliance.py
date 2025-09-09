@@ -858,7 +858,7 @@ class ComplianceAlert(Base):
 class LawFirm(Base):
     """Law firm entity for compliance tracking."""
 
-    __tablename__ = "law_firms"
+    __tablename__ = "compliance_law_firms"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     name = Column(String(255), nullable=False)
@@ -905,7 +905,7 @@ class LawFirm(Base):
 class Client(Base):
     """Client entity for privilege and PHI protection."""
 
-    __tablename__ = "clients"
+    __tablename__ = "compliance_clients"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     law_firm_id = Column(UUID(as_uuid=True), ForeignKey("law_firms.id"), nullable=False)

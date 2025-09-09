@@ -58,7 +58,7 @@ class Agency(Base):
 class Client(Base):
     """Client account under an agency."""
 
-    __tablename__ = "clients"
+    __tablename__ = "white_label_clients"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     agency_id = Column(UUID(as_uuid=True), ForeignKey("agencies.id"), nullable=False)

@@ -3,10 +3,18 @@
 import secrets
 from functools import lru_cache
 
+from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
+    model_config = ConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        validate_assignment=True,
+        extra="ignore"  # Allow extra fields from .env
+    )
     """Application settings with validation and security."""
 
     # Application
@@ -97,13 +105,6 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     LOG_FORMAT: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
-        case_sensitive = True
-
-        # Validate environment on load
-        validate_assignment = True
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)

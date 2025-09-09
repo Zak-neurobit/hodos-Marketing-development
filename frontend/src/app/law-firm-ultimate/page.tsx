@@ -42,7 +42,7 @@ import {
   TrendingDown,
   MapPin,
   Star,
-  Zap as Lightning,
+  Zap,
   Database,
   Network,
   Cpu,
@@ -1346,7 +1346,7 @@ export default function UltimateLawFirmPlatform() {
               <Card className="bg-gradient-to-br from-blue-600/40 to-purple-600/40 backdrop-blur-xl border-blue-500/40">
                 <CardHeader>
                   <CardTitle className="text-center text-white flex items-center justify-center">
-                    <Lightning className="w-6 h-6 mr-2" />
+                    <Zap className="w-6 h-6 mr-2" />
                     HODOS DOMINANCE
                   </CardTitle>
                 </CardHeader>

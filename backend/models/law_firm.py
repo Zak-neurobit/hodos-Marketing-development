@@ -11,7 +11,6 @@ Comprehensive legal industry database schema with:
 - Compliance and data retention
 """
 
-from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Optional
@@ -211,7 +210,9 @@ class LawFirm(Base):
         cascade="all, delete-orphan",
     )
     users = relationship(
-        "FirmUser", back_populates="firm", cascade="all, delete-orphan"
+        "FirmUser",
+        back_populates="firm",
+        cascade="all, delete-orphan",
     )
     clients = relationship(
         "Client",
@@ -219,7 +220,9 @@ class LawFirm(Base):
         cascade="all, delete-orphan",
     )
     matters = relationship(
-        "Matter", back_populates="firm", cascade="all, delete-orphan"
+        "Matter",
+        back_populates="firm",
+        cascade="all, delete-orphan",
     )
     campaigns = relationship(
         "LegalCampaign",
@@ -368,7 +371,7 @@ class FirmUser(Base):
 class Client(Base):
     """Client profiles with intake information and relationship management."""
 
-    __tablename__ = "clients"
+    __tablename__ = "law_firm_clients"
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
     firm_id = Column(UUID(as_uuid=True), ForeignKey("law_firms.id"), nullable=False)
@@ -556,7 +559,9 @@ class Matter(Base):
         cascade="all, delete-orphan",
     )
     time_entries = relationship(
-        "TimeEntry", back_populates="matter", cascade="all, delete-orphan"
+        "TimeEntry",
+        back_populates="matter",
+        cascade="all, delete-orphan",
     )
     documents = relationship(
         "Document",
@@ -591,7 +596,6 @@ class Matter(Base):
     @property
     def days_since_opened(self) -> int:
         """Calculate days since matter was opened."""
-        from datetime import date
 
         return (date.today() - self.opened_date).days if self.opened_date else 0
 
@@ -839,14 +843,14 @@ class LegalCampaign(Base):
 
     @property
     def roi(self) -> float | None:
-        """Calculate return on investment"""
+        """Calculate return on investment."""
         if self.spent_amount and self.spent_amount > 0 and self.total_case_value:
             return float(self.total_case_value / self.spent_amount)
         return None
 
     @property
     def conversion_rate(self) -> float | None:
-        """Calculate lead to client conversion rate"""
+        """Calculate lead to client conversion rate."""
         if self.leads_generated and self.leads_generated > 0:
             return float(self.clients_retained / self.leads_generated * 100)
         return None

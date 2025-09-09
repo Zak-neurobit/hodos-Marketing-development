@@ -33,6 +33,9 @@ from api import (
     influencer_marketing,
     integrations,
     landing_pages,
+    law_firm,
+    law_firm_analytics_dashboard,
+    law_firm_comprehensive,
     localization,
     marketing_automation,
     marketplace,
@@ -142,8 +145,8 @@ except ImportError:
     audit_logger = None
 
 try:
-    from core.session_middleware import SessionMiddleware
     from core.session_cleanup import session_cleanup_service
+    from core.session_middleware import SessionMiddleware
 except ImportError:
     logger.warning("Session management not available")
     SessionMiddleware = None
@@ -732,6 +735,19 @@ app.include_router(voice_control.router, tags=["voice-control"])
 
 # AR/VR preview endpoints
 app.include_router(ar_vr_preview.router, tags=["ar-vr-preview"])
+
+# Law Firm Management endpoints
+app.include_router(law_firm.router, prefix="/api/v1", tags=["law-firms"])
+app.include_router(law_firm_comprehensive.router, prefix="/api/v1", tags=["law-firms-comprehensive"])
+app.include_router(law_firm_analytics_dashboard.router, prefix="/api/v1", tags=["law-firm-analytics"])
+
+# Case Value Prediction endpoints
+app.include_router(case_value_prediction.router, tags=["case-prediction"])
+
+# Conflict Management endpoints
+app.include_router(conflict_management.router, tags=["conflict-management"])
+app.include_router(conflict_analytics.router, prefix="/api/v1", tags=["conflict-analytics"])
+app.include_router(conflict_integration.router, prefix="/api/v1", tags=["conflict-integration"])
 
 
 @app.get("/")

@@ -77,7 +77,7 @@ class EthicalRuleEnum(Enum):
 class Client(Base):
     """Client entity model with conflict tracking capabilities."""
 
-    __tablename__ = "clients"
+    __tablename__ = "conflict_clients"
 
     id = Column(String, primary_key=True)
     name = Column(String, nullable=False, index=True)
