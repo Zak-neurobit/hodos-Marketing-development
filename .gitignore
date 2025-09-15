@@ -108,3 +108,4 @@ credentials/
 # Requirements system (private)
 requirements/
 !requirements/index.md
+memories.json
