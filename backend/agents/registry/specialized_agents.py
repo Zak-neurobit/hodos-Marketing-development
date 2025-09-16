@@ -695,6 +695,139 @@ def _register_specialized_marketing_agents() -> AgentDict:
         "priority": 4,
     }
 
+    # ADDITIONAL LAW FIRM SPECIALIZED AGENTS
+    agents["case_value_prediction_ai"] = {
+        "name": "Case Value Prediction AI Agent",
+        "module": "case_value_prediction_ai_agent",
+        "class": "CaseValuePredictionAIAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.LAW_FIRM_MARKETING,
+            AgentCapability.PERFORMANCE_ANALYTICS,
+        ],
+        "description": "AI-powered case value prediction and analysis",
+        "priority": 2,
+    }
+
+    agents["comprehensive_law_firm"] = {
+        "name": "Comprehensive Law Firm Agent",
+        "module": "comprehensive_law_firm_agent",
+        "class": "ComprehensiveLawFirmAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.LAW_FIRM_MARKETING,
+            AgentCapability.CAMPAIGN_ORCHESTRATION,
+        ],
+        "description": "Full-service law firm marketing orchestration",
+        "priority": 1,
+    }
+
+    agents["fee_optimization_intelligence"] = {
+        "name": "Fee Optimization Intelligence Agent",
+        "module": "fee_optimization_intelligence_agent",
+        "class": "FeeOptimizationIntelligenceAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.LAW_FIRM_MARKETING,
+            AgentCapability.BUDGET_OPTIMIZATION,
+        ],
+        "description": "Legal fee optimization and pricing strategy",
+        "priority": 2,
+    }
+
+    agents["predictive_analytics_dashboard"] = {
+        "name": "Predictive Analytics Dashboard Agent",
+        "module": "predictive_analytics_dashboard_agent",
+        "class": "PredictiveAnalyticsDashboardAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.PERFORMANCE_ANALYTICS,
+            AgentCapability.LAW_FIRM_MARKETING,
+        ],
+        "description": "Predictive analytics and dashboard management",
+        "priority": 2,
+    }
+
+    agents["revenue_impact_calculator"] = {
+        "name": "Revenue Impact Calculator Agent",
+        "module": "revenue_impact_calculator_agent",
+        "class": "RevenueImpactCalculatorAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.PERFORMANCE_ANALYTICS,
+            AgentCapability.BUDGET_OPTIMIZATION,
+        ],
+        "description": "Revenue impact analysis and ROI calculation",
+        "priority": 3,
+    }
+
+    # TRADITIONAL MEDIA AGENTS
+    agents["community_event_marketing"] = {
+        "name": "Community Event Marketing Agent",
+        "module": "community_event_marketing_agent",
+        "class": "CommunityEventMarketingAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.CAMPAIGN_ORCHESTRATION,
+            AgentCapability.LAW_FIRM_MARKETING,
+        ],
+        "description": "Community event planning and local marketing",
+        "priority": 3,
+    }
+
+    agents["direct_mail_campaign"] = {
+        "name": "Direct Mail Campaign Agent",
+        "module": "direct_mail_campaign_agent",
+        "class": "DirectMailCampaignAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [AgentCapability.CAMPAIGN_ORCHESTRATION],
+        "description": "Direct mail campaign management and tracking",
+        "priority": 3,
+    }
+
+    agents["ott_ctv_advertising"] = {
+        "name": "OTT/CTV Advertising Agent",
+        "module": "ott_ctv_advertising_agent",
+        "class": "OTTCTVAdvertisingAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [AgentCapability.MULTI_PLATFORM],
+        "description": "OTT and Connected TV advertising campaigns",
+        "priority": 3,
+    }
+
+    agents["podcast_advertising"] = {
+        "name": "Podcast Advertising Agent",
+        "module": "podcast_advertising_agent",
+        "class": "PodcastAdvertisingAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [AgentCapability.MULTI_PLATFORM],
+        "description": "Podcast advertising and sponsorship management",
+        "priority": 3,
+    }
+
+    agents["radio_advertising"] = {
+        "name": "Radio Advertising Agent",
+        "module": "radio_advertising_agent",
+        "class": "RadioAdvertisingAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [AgentCapability.MULTI_PLATFORM],
+        "description": "Radio advertising campaign management",
+        "priority": 3,
+    }
+
+    agents["traditional_media_integration"] = {
+        "name": "Traditional Media Integration Agent",
+        "module": "traditional_media_integration_agent",
+        "class": "TraditionalMediaIntegrationAgent",
+        "category": AgentCategory.SPECIALIZED,
+        "capabilities": [
+            AgentCapability.MULTI_PLATFORM,
+            AgentCapability.CAMPAIGN_ORCHESTRATION,
+        ],
+        "description": "Traditional media integration and coordination",
+        "priority": 3,
+    }
+
     return agents
 
 

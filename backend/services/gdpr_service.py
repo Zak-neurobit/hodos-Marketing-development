@@ -22,7 +22,8 @@ from core.audit_logger import AuditEventType, AuditSeverity, audit_logger
 from core.cache import cache_service
 from core.config import settings
 from core.database import get_db
-from services.crewai_service import CrewAIService
+# Removed circular import - will import when needed
+# from services.crewai_service import CrewAIService
 
 if TYPE_CHECKING:
     from models import Campaign, User

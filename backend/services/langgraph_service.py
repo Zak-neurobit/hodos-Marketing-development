@@ -13,7 +13,7 @@ from core.ultimate_orchestrator import (
 )
 from agents.marketing_crew import MarketingCrewAgent
 from agents.autonomous_marketing_system import AutonomousMarketingSystem
-from agents.youtube_ads_agent import YouTubeMarketingOrchestrator
+from agents.platforms.youtube_ads_agent import YouTubeMarketingOrchestrator
 from agents.ghl_automation_agent import GHLAutomationAgent
 from agents.ghl_email_agent import GHLEmailAgent
 from agents.audio_strategist_agent import AudioStrategistAgent
